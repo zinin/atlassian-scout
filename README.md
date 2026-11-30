@@ -81,8 +81,8 @@ is the fallback. Server entries with `"disabled": true` are skipped. Prefer the
 environment or an MCP config: a token passed on the command line is visible to
 your other processes and stays in your shell history. Run with `--explain-auth`
 to see which source matched; the token itself is never printed. In Antigravity
-with the terminal sandbox enabled, the script asks to run outside the sandbox so
-it can reach the network and `~/.gemini/config/mcp_config.json`.
+with the terminal sandbox enabled, the skill asks to run the script outside the
+sandbox so it can reach the network and `~/.gemini/config/mcp_config.json`.
 
 ## Install
 
@@ -105,8 +105,8 @@ Plugins installed via `agy` sync automatically into Antigravity App
 (`Customizations > Installed`); you can also place the plugin directory directly
 under `~/.gemini/config/plugins/atlassian-scout` (global) or
 `.agents/plugins/atlassian-scout` (workspace). Register the Atlassian MCP server
-under the exact name `mcp-atlassian` via `agy mcp add mcp-atlassian ...` or in
-`~/.gemini/config/mcp_config.json` / `.agents/mcp_config.json` (use
+under the exact name `mcp-atlassian` via `agy mcp add [flags] mcp-atlassian ...`
+or in `~/.gemini/config/mcp_config.json` / `.agents/mcp_config.json` (use
 `enabledTools` / `disabledTools` or read-only tokens to keep the session
 read-only).
 

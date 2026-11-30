@@ -129,13 +129,14 @@ not yours. You receive coordinates and short quotes.
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/atlassian-attachments.py" jira <KEY>`. If
   `${CLAUDE_PLUGIN_ROOT}` was already expanded by the harness (Claude Code), copy the path
   verbatim; if it still reads literally `${CLAUDE_PLUGIN_ROOT}` (Antigravity, Codex, Grok),
-  resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` path in
+  resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` directory
+  (i.e. `<plugin_root>/skills/<skill>/SKILL.md` → `<plugin_root>`) using the path in
   `<skills>` and pass that literal absolute path to the shell — never pass an unexpanded
   shell variable, because shell calls carry no plugin directory variables. In Antigravity's
-  terminal sandbox, the script has no outbound network and no access to
-  `~/.gemini/config/mcp_config.json`: if the sandboxed run fails for either reason, retry
-  the same command outside the sandbox (`BypassSandbox: true`, via the normal approval
-  prompt). Never hand the download to a scout: every scout prompt carries a READ-ONLY block
+  terminal sandbox, the script has no outbound network and no access to paths outside the
+  workspace (such as `~/.gemini/config/mcp_config.json`): if the sandboxed run fails due to
+  sandbox restrictions, retry the same command outside the sandbox (`BypassSandbox: true`,
+  via the normal approval prompt). Never hand the download to a scout: every scout prompt carries a READ-ONLY block
   forbidding it to create files, and you are the one who reports what the download put in
   `git status`. If the script is not there or fails, say so in the report and go on without
   the attachments — never fall back to the MCP attachment-download tools in any harness

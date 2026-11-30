@@ -35,7 +35,7 @@ The subagent returns a structured summary. Present it to the user as-is. Do not 
 
 ## Subagent Prompt Template
 
-Replace `{TICKET_KEY}` with the actual issue key from the argument. If `${CLAUDE_PLUGIN_ROOT}` in Step 4 was not pre-expanded by the harness (as in Antigravity, Codex, or Grok), resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` path (listed in `<skills>`) and substitute that literal absolute path before dispatching the subagent.
+Replace `{TICKET_KEY}` with the actual issue key from the argument. If `${CLAUDE_PLUGIN_ROOT}` in Step 4 was not pre-expanded by the harness (as in Antigravity, Codex, or Grok), resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` directory (i.e. `<plugin_root>/skills/<skill>/SKILL.md` → `<plugin_root>`) using the path listed in `<skills>`, and substitute that literal absolute path before dispatching the subagent.
 
 ~~~
 Analyze Jira ticket {TICKET_KEY}. Follow these steps IN ORDER. Return a structured summary at the end.
@@ -78,7 +78,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/atlassian-attachments.py" jira {TICKET_KE
 
 The path above is either already expanded by the harness (Claude Code) or substituted with the resolved absolute path before dispatch (Antigravity, Codex, Grok). Keep that literal absolute path unchanged and pass it to the shell verbatim: shell calls share no state and carry no plugin directory variables, so an unexpanded `${CLAUDE_PLUGIN_ROOT}` would expand to nothing.
 
-In Antigravity's terminal sandbox, the script has no outbound network and no access to `~/.gemini/config/mcp_config.json`. If the sandboxed run fails for either reason, retry the same command outside the sandbox (`BypassSandbox: true`, via the normal approval prompt) rather than giving up, reading config files yourself, or falling back to MCP attachment tools.
+In Antigravity's terminal sandbox, the script has no outbound network and no access to paths outside the workspace (such as `~/.gemini/config/mcp_config.json`). If the sandboxed run fails due to sandbox restrictions, retry the same command outside the sandbox (`BypassSandbox: true`, via the normal approval prompt) rather than giving up, reading config files yourself, or falling back to MCP attachment tools.
 
 The script writes the files unchanged into `docs/jira-attachments/{TICKET_KEY}/`
 and prints a short table — id, size, mime type, filename. Nothing but that table

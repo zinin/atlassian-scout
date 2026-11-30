@@ -52,7 +52,7 @@ Present the subagent's structured summary to the user as-is.
 
 ## Subagent Prompt Template
 
-Replace placeholders with actual values. Use the appropriate fetch method block based on the identifier type. If `${CLAUDE_PLUGIN_ROOT}` in Step 5 was not pre-expanded by the harness (as in Antigravity, Codex, or Grok), resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` path (listed in `<skills>`) and substitute that literal absolute path before dispatching the subagent.
+Replace placeholders with actual values. Use the appropriate fetch method block based on the identifier type. If `${CLAUDE_PLUGIN_ROOT}` in Step 5 was not pre-expanded by the harness (as in Antigravity, Codex, or Grok), resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` directory (i.e. `<plugin_root>/skills/<skill>/SKILL.md` → `<plugin_root>`) using the path listed in `<skills>`, and substitute that literal absolute path before dispatching the subagent.
 
 ~~~
 Analyze a Confluence wiki page. Follow these steps IN ORDER. Return a structured summary at the end.
@@ -103,10 +103,10 @@ shell verbatim: shell calls share no state and carry no plugin directory variabl
 unexpanded `${CLAUDE_PLUGIN_ROOT}` would expand to nothing.
 
 In Antigravity's terminal sandbox, the script has no outbound network and no access to
-`~/.gemini/config/mcp_config.json`. If the sandboxed run fails for either reason, retry
-the same command outside the sandbox (`BypassSandbox: true`, via the normal approval
-prompt) rather than giving up, reading config files yourself, or falling back to MCP
-attachment tools.
+paths outside the workspace (such as `~/.gemini/config/mcp_config.json`). If the sandboxed
+run fails due to sandbox restrictions, retry the same command outside the sandbox
+(`BypassSandbox: true`, via the normal approval prompt) rather than giving up, reading
+config files yourself, or falling back to MCP attachment tools.
 
 Files land unchanged in `docs/wiki-attachments/<page-id>-<title>/`, and the
 script prints only a short table. Read them from disk as needed. They stay

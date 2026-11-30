@@ -808,6 +808,22 @@ class AntigravityConfigTest(TempTree):
         creds_str = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
         self.assertEqual(creds_str.url, "https://string-disabled.example")
 
+        # В Python 1 == True истинно, а 1 is True — нет; тест закрепляет строгий `is True`.
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "disabled": 1,
+                    "env": {
+                        "JIRA_URL": "https://int-disabled.example",
+                        "JIRA_PERSONAL_TOKEN": "int-tok",
+                    },
+                }
+            },
+        )
+        creds_int = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds_int.url, "https://int-disabled.example")
+
     def test_disabled_only_entry_raises_credentials_error(self):
         self.write_agy_global(
             {
@@ -822,7 +838,19 @@ class AntigravityConfigTest(TempTree):
         )
         with self.assertRaises(CredentialsError) as caught:
             resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
-        self.assertNotIn("disabled-secret", str(caught.exception))
+        message = str(caught.exception)
+        self.assertNotIn("disabled-secret", message)
+        self.assertIn(".agents/mcp_config.json", message)
+        self.assertIn(".gemini/config/mcp_config.json", message)
+        self.assertIn(".mcp.json", message)
+        self.assertLess(
+            message.index(".agents/mcp_config.json"),
+            message.index(".mcp.json"),
+        )
+        self.assertLess(
+            message.index(".gemini/config/mcp_config.json"),
+            message.index(".mcp.json"),
+        )
 
     def test_malformed_agents_mcp_config_falls_through_to_global(self):
         broken = self.root / ".agents" / "mcp_config.json"
