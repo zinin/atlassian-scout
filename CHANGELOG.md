@@ -2,7 +2,7 @@
 
 All notable changes to atlassian-scout will be documented here.
 
-## [Unreleased]
+## [0.7.0] - 2026-11-30
 
 ### Added
 - **Google Antigravity (CLI and App) support:** added native `.antigravity-plugin/plugin.json`
