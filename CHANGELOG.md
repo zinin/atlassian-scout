@@ -2,6 +2,23 @@
 
 All notable changes to atlassian-scout will be documented here.
 
+## [Unreleased]
+
+### Added
+- **Google Antigravity (CLI and App) support:** added native `.antigravity-plugin/plugin.json`
+  manifest (`agy plugin validate --strict` clean) with `suggestedPrompts` for Antigravity App.
+- **Antigravity MCP config discovery in `scripts/atlassian-attachments.py`:** resolves
+  credentials from `.agents/mcp_config.json` (walking up from cwd) and
+  `~/.gemini/config/mcp_config.json`, preferring the Antigravity chain when
+  `ANTIGRAVITY_AGENT` is set and skipping server entries with `"disabled": true`.
+
+### Changed
+- **Skills and scout prompt templates adapted for Antigravity:** all four skills and both
+  `scout-prompts.md` files now support `# mcp-atlassian` discovery and lazy `call_mcp_tool` /
+  eager calls, `invoke_subagent` with `TypeName: "self"`, fallback path resolution when
+  `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_SKILL_DIR}` are not pre-expanded, terminal sandbox
+  retry guidance for attachment downloads, and neighbour-repository workspace guidance.
+
 ## [0.6.0] - 2026-09-27
 
 ### Changed
