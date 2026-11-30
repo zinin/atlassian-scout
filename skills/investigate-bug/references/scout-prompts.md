@@ -90,9 +90,14 @@ Report commit hash, date, author and the line that changed — not a retold diff
 ~~~
 If no Atlassian MCP tool is reachable — Claude Code: no `mcp__mcp-atlassian__*` tool;
 Codex: no `mcp__mcp_atlassian__*` tool; Grok: `search_tool` finds no `mcp-atlassian__*`
-tool — return `NOT FOUND: Atlassian MCP unavailable` immediately and stop.
+tool; Antigravity: no `# mcp-atlassian` server listed in `<mcp_servers>` — return
+`NOT FOUND: Atlassian MCP unavailable` immediately and stop.
 The tool names below are Claude Code's; in Codex call the same tool as
-`mcp__mcp_atlassian__<tool>`, in Grok as `mcp-atlassian__<tool>` through `use_tool`.
+`mcp__mcp_atlassian__<tool>`, in Grok as `mcp-atlassian__<tool>` through `use_tool`, and
+in Antigravity read `<appDataDir>/mcp/mcp-atlassian/<tool>.json` and call `call_mcp_tool`
+with `ServerName: "mcp-atlassian"`, `ToolName: "<tool>"` (bare name after
+`mcp__mcp-atlassian__`), and `Arguments` for Lazy tools (default) — or call the declared
+tool directly if listed under `Eager:`.
 Look for earlier reports of the same failure. Error text: {ERROR_TEXT}. Terms: {TERMS}.
 Exclude {TICKET_KEY} itself. Use mcp__mcp-atlassian__jira_search,
 mcp__mcp-atlassian__confluence_search, mcp__mcp-atlassian__confluence_get_page.
