@@ -107,14 +107,31 @@ def _from_environ(product: str, environ: Mapping[str, str]) -> tuple[str | None,
     return url, auth
 
 
-def _config_paths(start_dir: pathlib.Path, home: pathlib.Path) -> Iterator[pathlib.Path]:
-    current = start_dir.resolve()
+def _claude_paths(current: pathlib.Path, home: pathlib.Path) -> Iterator[pathlib.Path]:
     for directory in [current, *current.parents]:
         yield directory / ".mcp.json"
     yield home / ".claude.json"
     yield home / ".mcp.json"
     yield current / ".claude" / "settings.local.json"
     yield current / ".claude" / "settings.json"
+
+
+def _antigravity_paths(current: pathlib.Path, home: pathlib.Path) -> Iterator[pathlib.Path]:
+    for directory in [current, *current.parents]:
+        yield directory / ".agents" / "mcp_config.json"
+    yield home / ".gemini" / "config" / "mcp_config.json"
+
+
+def _config_paths(
+    start_dir: pathlib.Path, home: pathlib.Path, *, prefer_antigravity: bool = False
+) -> Iterator[pathlib.Path]:
+    current = start_dir.resolve()
+    if prefer_antigravity:
+        yield from _antigravity_paths(current, home)
+        yield from _claude_paths(current, home)
+    else:
+        yield from _claude_paths(current, home)
+        yield from _antigravity_paths(current, home)
 
 
 def _str_mapping(value: object) -> dict[str, str]:
@@ -136,6 +153,8 @@ def _named_entries(servers: object, prefix: str = "") -> Iterator[tuple[str, str
         return
     for name, entry in servers.items():
         if isinstance(name, str) and isinstance(entry, dict):
+            if entry.get("disabled") is True:
+                continue
             yield name, f'{prefix}mcpServers["{name}"]', entry
 
 
@@ -244,9 +263,13 @@ def _looks_atlassian(entry: dict) -> bool:
 
 
 def _from_configs(
-    product: str, start_dir: pathlib.Path, home: pathlib.Path
+    product: str,
+    start_dir: pathlib.Path,
+    home: pathlib.Path,
+    *,
+    prefer_antigravity: bool = False,
 ) -> tuple[str | None, str | None, str | None]:
-    for path in _config_paths(start_dir, home):
+    for path in _config_paths(start_dir, home, prefer_antigravity=prefer_antigravity):
         try:
             config = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -296,8 +319,11 @@ def resolve(
         )
 
     prefix = _PREFIX[product]
+    prefer_antigravity = bool(environ.get("ANTIGRAVITY_AGENT"))
 
-    config_url, config_auth, source = _from_configs(product, start_dir, home)
+    config_url, config_auth, source = _from_configs(
+        product, start_dir, home, prefer_antigravity=prefer_antigravity
+    )
     if config_url and config_auth:
         if env_url:
             # Хост из окружения задан, а токена к нему нет. Ошибкой это не делаем:
@@ -315,13 +341,26 @@ def resolve(
             f"конфиг MCP {source} → {_scheme(config_auth)}",
         )
 
+    if prefer_antigravity:
+        searched_configs = (
+            f"  3. конфиги MCP: .agents/mcp_config.json вверх от {start_dir},\n"
+            f"     {home}/.gemini/config/mcp_config.json, затем .mcp.json вверх от\n"
+            f"     {start_dir}, {home}/.claude.json, {home}/.mcp.json, .claude/settings*.json\n"
+        )
+    else:
+        searched_configs = (
+            f"  3. конфиги MCP: .mcp.json вверх от {start_dir}, затем\n"
+            f"     {home}/.claude.json, {home}/.mcp.json, .claude/settings*.json,\n"
+            f"     а также .agents/mcp_config.json вверх от {start_dir} и\n"
+            f"     {home}/.gemini/config/mcp_config.json\n"
+        )
+
     raise CredentialsError(
         f"не найдены креды для {product}.\n"
         f"Искал в таком порядке:\n"
         f"  1. аргументы --url и --token\n"
         f"  2. окружение: {prefix}_URL вместе с {prefix}_PERSONAL_TOKEN,\n"
         f"     либо {prefix}_USERNAME и {prefix}_API_TOKEN\n"
-        f"  3. конфиги MCP: .mcp.json вверх от {start_dir}, затем\n"
-        f"     {home}/.claude.json, {home}/.mcp.json, .claude/settings*.json\n"
+        f"{searched_configs}"
         f"Задайте {prefix}_URL и {prefix}_PERSONAL_TOKEN либо передайте --url и --token."
     )

@@ -108,13 +108,25 @@ not yours. You receive coordinates and short quotes.
 | Atlassian | The parent epic, sibling and duplicate tickets, wiki pages carrying requirements or standards |
 
 - Read `${CLAUDE_SKILL_DIR}/references/scout-prompts.md` before dispatching, and use
-  those templates.
+  those templates. If `${CLAUDE_SKILL_DIR}` was not pre-expanded by the harness (as in
+  Antigravity, Codex, or Grok), read `references/scout-prompts.md` inside this skill's
+  `SKILL.md` directory (from `<skills>`).
 - Dispatch all scouts in a SINGLE message so they run in parallel.
-- Use `subagent_type: "general-purpose"`, as the other skills in this plugin do. That type
-  can write, so read-only rests on the READ-ONLY block in every template, not on tooling —
-  never dispatch a scout or challenger without it.
+- Use `subagent_type: "general-purpose"`, as the other skills in this plugin do. In
+  Antigravity, launch scouts, narrow follow-up scouts, and challengers via parallel
+  `invoke_subagent` calls in one turn with `TypeName: "self"` and distinct `Role` names
+  (e.g. `"Entry Point Scout"`, `"Precedent Scout"`, `"Challenger - Constraints"`), then
+  end the turn without polling so the system delivers their replies. `self` clones the
+  parent's full toolset uniformly across Antigravity CLI and App and lets `Neighbour`
+  scouts request out-of-workspace read approval when needed. Either way, that subagent
+  can write, so read-only rests on the READ-ONLY block in every template, not on tooling
+  — never dispatch a scout or challenger without it.
 - At most 6 scouts, and at most 5 candidate neighbours. With more candidates, keep the ones
   named in the ticket and the ones in the dependency manifests, and say which were dropped.
+  In Antigravity, subagents inherit the parent's workspace folders, so sibling repositories
+  outside the workspace need to be added to the project (`--add-dir` / `/add-dir` in CLI;
+  project folders in App) or approved for out-of-workspace reads; report any that remain
+  inaccessible under "Constraints and risks" rather than scanning broadly.
 - Fill the templates' placeholders from the ticket evidence and your own reading. If a
   value is not known yet — `{BOUNDARY}` especially — pass `unknown — find it yourself`
   rather than serializing the scouts to discover it first. `{SYMBOLS}` is never passed
@@ -130,23 +142,34 @@ not yours. You receive coordinates and short quotes.
   survey branch does the rest.
 - Skip the Atlassian scout when no Atlassian MCP tool is reachable — Claude Code: no
   `mcp__mcp-atlassian__*` tool; Codex: no `mcp__mcp_atlassian__*` tool; Grok: `search_tool`
-  finds no `mcp-atlassian__*` tool — and say so in the report instead of implying the
-  search happened. For a feature this scout weighs more than it does for a bug:
-  requirements and past decisions live in Confluence, not in the code.
+  finds no `mcp-atlassian__*` tool; Antigravity: no `# mcp-atlassian` server listed in
+  `<mcp_servers>` — and say so in the report instead of implying the search happened. For
+  a feature this scout weighs more than it does for a bug: requirements and past decisions
+  live in Confluence, not in the code.
 - **Ticket attachments.** For a feature these are usually mockups, sample data and
   specifications rather than logs — and often they are the only acceptance criteria the
   ticket has. If `analyze-jira-ticket` already ran, they are in
   `docs/jira-attachments/<KEY>/`; otherwise fetch them yourself with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/atlassian-attachments.py" jira <KEY>`. That
-  path is already absolute — it is filled in when this skill loads. Copy it verbatim
-  into the Bash call; never replace it with a shell variable, because Bash calls share
-  no shell state and carry no plugin directory variables. Never hand the download to a
-  scout: every scout prompt carries a READ-ONLY block forbidding it to create files, and
-  you are the one who reports what the download put in `git status`. If the script is not
-  there, say so in the report and go on without the attachments — never fall back to
-  `mcp__mcp-atlassian__jira_download_attachments`, which returns base64 into context
-  instead of writing to disk. Sample large files with `grep` rather than reading them
-  whole; scouts may read the downloaded files like any other file in the tree.
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/atlassian-attachments.py" jira <KEY>`. If
+  `${CLAUDE_PLUGIN_ROOT}` was already expanded by the harness (Claude Code), copy the path
+  verbatim; if it still reads literally `${CLAUDE_PLUGIN_ROOT}` (Antigravity, Codex, Grok),
+  resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` directory
+  (i.e. `<plugin_root>/skills/<skill>/SKILL.md` → `<plugin_root>`) using the path in
+  `<skills>` and pass that literal absolute path to the shell — never pass an unexpanded
+  shell variable, because shell calls carry no plugin directory variables. In Antigravity's
+  terminal sandbox, the script has no outbound network and no access to paths outside the
+  workspace (such as `~/.gemini/config/mcp_config.json`): if the sandboxed run fails due to
+  sandbox restrictions, retry the same command outside the sandbox (`BypassSandbox: true`,
+  via the normal approval prompt). Never hand the download to a scout: every scout prompt carries a READ-ONLY block
+  forbidding it to create files, and you are the one who reports what the download put in
+  `git status`. If the script is not there or fails, say so in the report and go on without
+  the attachments — never fall back to `jira_download_attachments` in any harness form
+  (`mcp__mcp-atlassian__jira_download_attachments`,
+  `mcp__mcp_atlassian__jira_download_attachments`, `mcp-atlassian__jira_download_attachments`,
+  or Antigravity's `call_mcp_tool` with `ServerName: "mcp-atlassian"`,
+  `ToolName: "jira_download_attachments"`), which returns base64 into context instead of
+  writing to disk. Sample large files with `grep` rather than reading them whole; scouts
+  may read the downloaded files like any other file in the tree.
 
 Give each scout the evidence its template asks for, and its territory. Do not script how
 to search — scouts find their own way in.

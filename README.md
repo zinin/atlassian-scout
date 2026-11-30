@@ -7,7 +7,7 @@ compact summary, never raw MCP output.
 
 ## Features
 
-(Slash commands are namespaced under `atlassian-scout:` — that is how Claude Code surfaces plugin commands.)
+(Slash commands are namespaced under `atlassian-scout:` — that is how Claude Code and Antigravity surface plugin commands.)
 
 - **`/atlassian-scout:analyze-jira-ticket PROJ-123`** — one subagent reads the ticket, comments, linked Confluence pages, attachments, and linked issues, then returns a structured summary.
 - **`/atlassian-scout:analyze-wiki <page> [question]`** — one subagent reads a Confluence page (numeric id, URL, or `SPACE:Page Title`), its children/linked pages and comments; optionally answers a question about the content.
@@ -71,36 +71,64 @@ shortcut cannot fire for them.
 
 Credentials are resolved in order: `--url` with `--token` (they count only as a
 pair), then `JIRA_URL` with `JIRA_PERSONAL_TOKEN` (or `JIRA_USERNAME` and
-`JIRA_API_TOKEN`) and the matching `CONFLUENCE_*` variables, then the MCP
-config — `.mcp.json` upwards from the current directory, `~/.claude.json`,
-`~/.mcp.json`, `.claude/settings*.json`. Prefer the environment or the MCP config:
-a token passed on the command line is visible to your other processes and stays in
-your shell history. Run with `--explain-auth` to see which source matched; the
-token itself is never printed.
+`JIRA_API_TOKEN`) and the matching `CONFLUENCE_*` variables, then MCP configs.
+Outside Antigravity, the Claude chain runs first — `.mcp.json` upwards from the
+current directory, `~/.claude.json`, `~/.mcp.json`, `.claude/settings*.json` —
+followed by Antigravity configs (`.agents/mcp_config.json` upwards, then
+`~/.gemini/config/mcp_config.json`) as fallback. Inside Antigravity
+(`ANTIGRAVITY_AGENT` set), the Antigravity chain runs first and the Claude chain
+is the fallback. Server entries with `"disabled": true` are skipped. Prefer the
+environment or an MCP config: a token passed on the command line is visible to
+your other processes and stays in your shell history. Run with `--explain-auth`
+to see which source matched; the token itself is never printed. In Antigravity
+with the terminal sandbox enabled, the skill asks to run the script outside the
+sandbox so it can reach the network and `~/.gemini/config/mcp_config.json`.
 
 ## Install
+
+**Claude Code:**
 
 ```
 /plugin marketplace add zinin/agent-plugins
 /plugin install atlassian-scout@zinin
 ```
 
-In Codex (`codex plugin marketplace add zinin/agent-plugins`, then
-`codex plugin add atlassian-scout@zinin`), declare the server in `~/.codex/config.toml` as
-`[mcp_servers.mcp-atlassian]`: the smoke (`codex exec` 0.157) read a Jira ticket through it, with
-`enabled_tools` keeping the session to read tools; the attachment download was not exercised.
+**Antigravity (CLI and App):**
+
+```bash
+agy plugin install https://github.com/zinin/atlassian-scout
+# or from a local checkout:
+agy plugin install ./atlassian-scout
+```
+
+Plugins installed via `agy` sync automatically into Antigravity App
+(`Customizations > Installed`); you can also place the plugin directory directly
+under `~/.gemini/config/plugins/atlassian-scout` (global) or
+`.agents/plugins/atlassian-scout` (workspace). Register the Atlassian MCP server
+under the exact name `mcp-atlassian` via `agy mcp add [flags] mcp-atlassian ...`
+or in `~/.gemini/config/mcp_config.json` / `.agents/mcp_config.json` (use
+`enabledTools` / `disabledTools` or read-only tokens to keep the session
+read-only).
+
+**Codex:** `codex plugin marketplace add zinin/agent-plugins`, then
+`codex plugin add atlassian-scout@zinin`, and declare the server in
+`~/.codex/config.toml` as `[mcp_servers.mcp-atlassian]`: the smoke (`codex exec`
+0.157) read a Jira ticket through it, with `enabled_tools` keeping the session to
+read tools; the attachment download was not exercised.
 
 ## Dependencies
 
 - **Required:** an Atlassian MCP server registered under the exact name `mcp-atlassian`
   (e.g. [sooperset/mcp-atlassian](https://github.com/sooperset/mcp-atlassian)), configured
-  with access to your Jira and Confluence. The skills call
-  `mcp__mcp-atlassian__jira_*` / `mcp__mcp-atlassian__confluence_*` tools — a different
-  server name breaks these prefixes, and without the MCP the two analysis skills stop and
-  say so (`investigate-bug` and `investigate-feature` still work if you supply the ticket
-  summary yourself — they skip their Atlassian scout and say so in the report). On Grok a
-  server defined in a project's `.mcp.json` starts only in a trusted folder (`grok --trust`);
-  `grok mcp add` registers it for every folder.
+  with access to your Jira and Confluence. The skills look for the `mcp-atlassian` server
+  under each harness's tool convention (`mcp__mcp-atlassian__*` in Claude Code,
+  `mcp__mcp_atlassian__*` in Codex, `mcp-atlassian__*` via `use_tool` in Grok, and
+  `# mcp-atlassian` via lazy `call_mcp_tool` or eager declarations in Antigravity) — a
+  different server name breaks tool discovery, and without the MCP the two analysis skills
+  stop and say so (`investigate-bug` and `investigate-feature` still work if you supply
+  the ticket summary yourself — they skip their Atlassian scout and say so in the report).
+  On Grok a server defined in a project's `.mcp.json` starts only in a trusted folder
+  (`grok --trust`); `grok mcp add` registers it for every folder.
 - **Required:** Python 3 for the attachment downloader. Standard library only —
   nothing to install.
 - **Recommended:** use read-only Jira/Confluence credentials or scopes for the MCP — the
@@ -108,7 +136,9 @@ In Codex (`codex plugin marketplace add zinin/agent-plugins`, then
   content ever manages to steer the reading subagent. `investigate-bug` and
   `investigate-feature` keep the same discipline by instruction, not by tooling — their
   scouts are ordinary subagents, so the usual permission prompts remain the last line of
-  defence.
+  defence. In Antigravity, subagents inherit the parent's workspace folders, so add
+  neighbouring repositories via `--add-dir` / `/add-dir` (CLI) or project folders (App)
+  when investigating across repos, or approve out-of-workspace reads when prompted.
 - **Recommended:** [superpowers](https://github.com/obra/superpowers) — `investigate-bug`
   hands off to `superpowers:brainstorming` when the fix has open design questions, and
   `investigate-feature` hands off to it as its default outcome. Without it both skills
