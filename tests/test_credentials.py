@@ -482,6 +482,8 @@ class FailureTest(TempTree):
         message = str(caught.exception)
         self.assertIn("JIRA_URL", message)
         self.assertIn(".mcp.json", message)
+        self.assertIn(".agents/mcp_config.json", message)
+        self.assertIn(".gemini/config/mcp_config.json", message)
         self.assertNotIn("orphan-token", message)
 
 
@@ -569,6 +571,314 @@ class SourceDescriptionTest(TempTree):
         self.assertNotIn("s3cr3t", str(creds))
         self.assertNotIn("s3cr3t", f"{creds}")
         self.assertIn("https://jira.example", repr(creds))
+
+
+class AntigravityConfigTest(TempTree):
+    """Конфиги Antigravity: .agents/mcp_config.json, ~/.gemini/config/mcp_config.json и disabled."""
+
+    def write_agy_workspace(self, rel_dir, servers):
+        path = self.root / rel_dir / ".agents" / "mcp_config.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+        return path
+
+    def write_agy_global(self, servers):
+        path = self.home / ".gemini" / "config" / "mcp_config.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+        return path
+
+    def test_workspace_agents_mcp_config_found_walking_up(self):
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "args": [
+                        "--jira-url=https://agy-ws.example",
+                        "--jira-personal-token=ws-tok",
+                    ],
+                    "env": {
+                        "CONFLUENCE_URL": "https://agy-wiki.example",
+                        "CONFLUENCE_PERSONAL_TOKEN": "ws-wiki-tok",
+                    },
+                }
+            },
+        )
+        deep = self.root / "a" / "b"
+        deep.mkdir(parents=True)
+        jira = resolve("jira", environ={}, start_dir=deep)
+        wiki = resolve("confluence", environ={}, start_dir=deep)
+        self.assertEqual(jira.url, "https://agy-ws.example")
+        self.assertEqual(jira.auth, "Bearer ws-tok")
+        self.assertIn(str(pathlib.Path(".agents", "mcp_config.json")), jira.source)
+        self.assertNotIn("ws-tok", jira.source)
+        self.assertEqual(wiki.url, "https://agy-wiki.example")
+        self.assertEqual(wiki.auth, "Bearer ws-wiki-tok")
+
+    def test_global_gemini_mcp_config_supports_server_and_cloud(self):
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-global.example",
+                        "JIRA_PERSONAL_TOKEN": "glob-tok",
+                        "CONFLUENCE_URL": "https://acme.atlassian.net",
+                        "CONFLUENCE_USERNAME": "u@acme.com",
+                        "CONFLUENCE_API_TOKEN": "cloud-tok",
+                    }
+                }
+            }
+        )
+        jira = resolve("jira", environ={}, start_dir=self.root)
+        wiki = resolve("confluence", environ={}, start_dir=self.root)
+        self.assertEqual(jira.url, "https://agy-global.example")
+        self.assertEqual(jira.auth, "Bearer glob-tok")
+        self.assertIn(str(pathlib.Path(".gemini", "config", "mcp_config.json")), jira.source)
+        self.assertIn('mcpServers["mcp-atlassian"].env', jira.source)
+        self.assertIn("Bearer", jira.source)
+        self.assertNotIn("glob-tok", jira.source)
+        self.assertEqual(wiki.url, "https://acme.atlassian.net/wiki")
+        self.assertTrue(wiki.auth.startswith("Basic "))
+
+    def test_without_antigravity_env_claude_chain_wins_strictly(self):
+        self.write(
+            ".mcp.json",
+            {
+                "mcpServers": {
+                    "mcp-atlassian": {
+                        "env": {
+                            "JIRA_URL": "https://claude-parent.example",
+                            "JIRA_PERSONAL_TOKEN": "c-parent",
+                        }
+                    }
+                }
+            },
+        )
+        sub = self.root / "sub"
+        sub.mkdir()
+        self.write_agy_workspace(
+            "sub",
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-sub.example",
+                        "JIRA_PERSONAL_TOKEN": "a-sub",
+                    }
+                }
+            },
+        )
+        creds = resolve("jira", environ={}, start_dir=sub)
+        self.assertEqual(creds.url, "https://claude-parent.example")
+        creds_empty = resolve("jira", environ={"ANTIGRAVITY_AGENT": ""}, start_dir=sub)
+        self.assertEqual(creds_empty.url, "https://claude-parent.example")
+
+    def test_without_antigravity_env_claude_global_wins_over_agents_workspace(self):
+        (self.home / ".claude.json").write_text(
+            json.dumps(
+                {
+                    "mcpServers": {
+                        "mcp-atlassian": {
+                            "env": {
+                                "JIRA_URL": "https://claude-home.example",
+                                "JIRA_PERSONAL_TOKEN": "c-home",
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-ws.example",
+                        "JIRA_PERSONAL_TOKEN": "a-ws",
+                    }
+                }
+            },
+        )
+        creds = resolve("jira", environ={}, start_dir=self.root)
+        self.assertEqual(creds.url, "https://claude-home.example")
+
+    def test_with_antigravity_env_antigravity_chain_wins_and_falls_back_to_claude(self):
+        self.write(
+            ".mcp.json",
+            {
+                "mcpServers": {
+                    "mcp-atlassian": {
+                        "env": {
+                            "JIRA_URL": "https://claude-ws.example",
+                            "JIRA_PERSONAL_TOKEN": "c-ws",
+                        }
+                    }
+                }
+            },
+        )
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-global.example",
+                        "JIRA_PERSONAL_TOKEN": "a-glob",
+                    }
+                }
+            }
+        )
+        creds_global = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds_global.url, "https://agy-global.example")
+
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-ws.example",
+                        "JIRA_PERSONAL_TOKEN": "a-ws",
+                    }
+                }
+            },
+        )
+        creds_ws = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds_ws.url, "https://agy-ws.example")
+
+        self.write(
+            ".mcp.json",
+            {
+                "mcpServers": {
+                    "mcp-atlassian": {
+                        "env": {
+                            "CONFLUENCE_URL": "https://claude-wiki.example",
+                            "CONFLUENCE_PERSONAL_TOKEN": "c-wiki",
+                        }
+                    }
+                }
+            },
+        )
+        creds_fb = resolve("confluence", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds_fb.url, "https://claude-wiki.example")
+
+    def test_disabled_entries_are_skipped_only_when_strictly_true(self):
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "disabled": True,
+                    "env": {
+                        "JIRA_URL": "https://disabled.example",
+                        "JIRA_PERSONAL_TOKEN": "bad-tok",
+                    },
+                },
+                "custom-atlassian": {
+                    "disabled": True,
+                    "env": {
+                        "JIRA_URL": "https://disabled-fallback.example",
+                        "JIRA_PERSONAL_TOKEN": "bad-tok-2",
+                    },
+                },
+            },
+        )
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "disabled": False,
+                    "env": {
+                        "JIRA_URL": "https://enabled.example",
+                        "JIRA_PERSONAL_TOKEN": "good-tok",
+                    },
+                }
+            }
+        )
+        creds = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds.url, "https://enabled.example")
+
+        self.write_agy_workspace(
+            ".",
+            {
+                "mcp-atlassian": {
+                    "disabled": "true",
+                    "env": {
+                        "JIRA_URL": "https://string-disabled.example",
+                        "JIRA_PERSONAL_TOKEN": "str-tok",
+                    },
+                }
+            },
+        )
+        creds_str = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds_str.url, "https://string-disabled.example")
+
+    def test_disabled_only_entry_raises_credentials_error(self):
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "disabled": True,
+                    "env": {
+                        "JIRA_URL": "https://disabled.example",
+                        "JIRA_PERSONAL_TOKEN": "disabled-secret",
+                    },
+                }
+            }
+        )
+        with self.assertRaises(CredentialsError) as caught:
+            resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertNotIn("disabled-secret", str(caught.exception))
+
+    def test_malformed_agents_mcp_config_falls_through_to_global(self):
+        broken = self.root / ".agents" / "mcp_config.json"
+        broken.parent.mkdir(parents=True, exist_ok=True)
+        broken.write_text("{not json", encoding="utf-8")
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy-global.example",
+                        "JIRA_PERSONAL_TOKEN": "glob-tok",
+                    }
+                }
+            }
+        )
+        creds = resolve("jira", environ={"ANTIGRAVITY_AGENT": "1"}, start_dir=self.root)
+        self.assertEqual(creds.url, "https://agy-global.example")
+
+    def test_partial_env_under_antigravity_warns_and_picks_antigravity_config(self):
+        (self.home / ".claude.json").write_text(
+            json.dumps(
+                {
+                    "mcpServers": {
+                        "mcp-atlassian": {
+                            "env": {
+                                "JIRA_URL": "https://claude.example",
+                                "JIRA_PERSONAL_TOKEN": "c-tok",
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.write_agy_global(
+            {
+                "mcp-atlassian": {
+                    "env": {
+                        "JIRA_URL": "https://agy.example",
+                        "JIRA_PERSONAL_TOKEN": "agy-secret",
+                    }
+                }
+            }
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            creds = resolve(
+                "jira",
+                environ={"ANTIGRAVITY_AGENT": "1", "JIRA_URL": "https://env.example"},
+                start_dir=self.root,
+            )
+        self.assertEqual(creds.url, "https://agy.example")
+        warning = stderr.getvalue()
+        self.assertIn(str(pathlib.Path(".gemini", "config", "mcp_config.json")), warning)
+        self.assertEqual(len(warning.strip().splitlines()), 1)
+        self.assertNotIn("agy-secret", warning)
 
 
 if __name__ == "__main__":
