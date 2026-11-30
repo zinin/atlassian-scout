@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "atlassian-scout",
+  "displayName": "Atlassian Scout",
+  "version": "0.6.0",
+  "description": "Jira ticket analysis, Confluence page reading, and cross-repository investigation of bugs and of new work via context-protecting subagents",
+  "suggestedPrompts": [
+    "Analyze Jira ticket PROJ-123",
+    "Read Confluence page 123456789 and summarize its key decisions",
+    "Investigate the bug from the analyzed Jira ticket in this repository"
+  ],
+  "author": {
+    "name": "Alexander V. Zinin",
+    "email": "azinin@gmail.com",
+    "url": "https://github.com/zinin"
+  },
+  "repository": "https://github.com/zinin/atlassian-scout",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "jira",
+    "confluence",
+    "atlassian",
+    "bug-investigation",
+    "root-cause-analysis",
+    "feature-analysis",
+    "requirements"
+  ]
+}
