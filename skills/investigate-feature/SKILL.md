@@ -167,12 +167,16 @@ Complete Steps 1–3 **before** dispatching all scouts in Step 4 in a SINGLE mes
        base64 downloads. Once on disk, report untracked `docs/jira-attachments/<KEY>/` in
        `git status`, name proposed tests by path, and sample large files with `grep`;
        scouts may read downloaded files.
-   - **Resolve `<profile>` if still unknown:** When `{TICKET_KEY}` is known, `<profile>`
-     is still unknown (attachments already on disk/skipped/failed without header, or
-     `**Instance:** <host>`), and `Atlassian scout` was not skipped, resolve locally via
-     `atlctl profile resolve '<KEY>' --product jira` per the rule above.
-   - **No ticket key:** Only when no ticket key is known, set `{PROFILE}` to `none`
-     (`Profile: none`).
+   - **Verify or resolve `<profile>`:** When `{TICKET_KEY}` is known and `Atlassian scout`
+     was not skipped: if `<profile>` came from a pasted/colleague summary (not from
+     `analyze-jira-ticket` in this session or explicit user input) and no download ran,
+     verify it with `atlctl profile resolve '<KEY>' --product jira --profile '<profile>'`
+     (`exit 0` keeps it; `exit 3` with `profile_not_found` falls back to local resolution
+     above; other `exit 3` records the error under `Constraints and risks` and skips
+     `Atlassian scout`). If `<profile>` is still unknown (attachments on disk/skipped/failed
+     without header, or `**Instance:** <host>`), resolve locally per the rule above.
+   - **No ticket key:** Only when no ticket key is known and `<profile>` is unknown, set
+     `{PROFILE}` to `none` (`Profile: none`).
 
 4. **Dispatch all scouts in parallel** in a SINGLE message:
    - Use `subagent_type: "general-purpose"`. In Antigravity, dispatch scouts, narrow
@@ -196,10 +200,10 @@ Complete Steps 1–3 **before** dispatching all scouts in Step 4 in a SINGLE mes
      `{CAPABILITY_KIND}` names machinery (REST endpoint, feature flag, DB migration,
      scheduled job); in `survey` mode fill it with the touched area.
    - For `Atlassian scout` (if not skipped), fill `{PROFILE}` (validated `<profile>` from
-     Step 3, or `none` only without a ticket key), `{ATLCTL_CLI_SKILL_PATH}` (absolute
-     path to `atlctl`'s `skills/cli/SKILL.md` if visible — in Codex expand `r0/...` via
-     `### Skill roots`, else `none` so the subagent uses `### Available skills`; in Claude
-     Code `none`), `{TICKET_KEY}`, and `{TERMS}`.
+     Step 3, or `none` only when no ticket key is known and `<profile>` is unknown),
+     `{ATLCTL_CLI_SKILL_PATH}` (absolute path to `atlctl`'s `skills/cli/SKILL.md` if
+     visible — in Codex expand `r0/...` via `### Skill roots`, else `none` so the subagent
+     uses `### Available skills`; in Claude Code `none`), `{TICKET_KEY}`, and `{TERMS}`.
    - Pass Confluence instance notes (host/profile or cross-instance wiki URLs) from
      `analyze-jira-ticket`'s `Linked Resources` in `{TERMS}` for `Atlassian scout` (and in
      `{EVIDENCE}` for Entry point/Neighbour scouts when relevant).

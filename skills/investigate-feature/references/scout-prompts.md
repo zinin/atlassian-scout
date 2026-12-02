@@ -173,7 +173,8 @@ Report commit hash, date, author and the line that changed — not a retold diff
      below.
    - For large (`>100 KiB`) or harness-truncated stdout, inspect slices via read-only pipes
      with `set -o pipefail` (e.g., `set -o pipefail; atlctl ... | sed -n '1,400p'`,
-     `| grep -n`).
+     `| grep -n`); if `hint: output is >100 KB` appears on `stderr` and part of the output
+     was not inspected, note that in `NOT FOUND`.
    - If the harness sandbox blocks network access, `PATH`, `~/.config/atlctl/config.yaml`,
      or `~/.cache/atlctl/projects.json`, escalate via the harness's normal approval
      mechanism (e.g., `BypassSandbox: true` in Antigravity).
