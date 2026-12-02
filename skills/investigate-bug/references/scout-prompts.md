@@ -119,22 +119,23 @@ Report commit hash, date, author and the line that changed — not a retold diff
      mechanism (e.g., `BypassSandbox: true` in Antigravity).
 
 3. Shell & query quoting:
-   - Single-quote every untrusted or query argument (`{ERROR_TEXT}`, `{TERMS}`, JQL, CQL,
+   - Single-quote every untrusted or query argument (error text, search terms, JQL, CQL,
      search text, URLs, keys, page IDs) with `'...'`, escaping any embedded `'` as `'\''`;
      never use double quotes.
-   - Validate `{PROFILE}` against `^[a-z0-9][a-z0-9_-]{0,31}$` before passing
-     `--profile '{PROFILE}'` (if `{PROFILE}` is neither `none` nor valid, record
+   - Validate the `Profile` value against `^[a-z0-9][a-z0-9_-]{0,31}$` before passing
+     `--profile '<profile>'` (if the `Profile` value is neither `none` nor valid, record
      `NOT FOUND: atlctl profile/config error — invalid profile name` and stop without
      passing it to the shell).
    - Escape `\` and `"` inside JQL and CQL string literals.
 
 4. Profile & URL handling:
    - Profile: {PROFILE}
-   - When `{PROFILE}` is a validated profile name (not `none`), pass
-     `--profile '{PROFILE}'` to `jira search`, `wiki search`, and key/ID reads
-     (`jira issue get`, `wiki page get`). When `{PROFILE}` is `none`, omit `--profile`.
+   - When the `Profile` value is a validated profile name (not `none`), pass
+     `--profile '<profile>'` to `jira search`, `wiki search`, and key/ID reads
+     (`jira issue get`, `wiki page get`). When the `Profile` value is `none`, omit
+     `--profile`.
    - Always pass full Jira or Confluence URLs verbatim in single quotes **without
-     `--profile`** (including cross-instance wiki URLs noted in the terms/evidence).
+     `--profile`** (including cross-instance wiki URLs noted in Terms or Error text).
 
 5. Error handling:
    - `exit 3` for an unconfigured product (`has no Jira instance` or

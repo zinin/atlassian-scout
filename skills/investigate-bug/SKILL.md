@@ -125,8 +125,9 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
    - **Soft gate:** If either condition fails, do **not** abort the investigation — skip
      attachment download (if not already on disk) and skip `Atlassian scout`, continue
      with the remaining scouts, and report the reason under `What is missing` instead of
-     implying the search happened. Never invoke `/atlctl:setup` automatically, and never
-     fall back to REST calls, MCP tools, or opening `config.yaml`.
+     implying the search happened. Never invoke the `atlctl` plugin's `setup` skill
+     (`/atlctl:setup`) automatically, and never fall back to REST calls, MCP tools, or
+     opening `config.yaml`.
 
 3. **Profile resolution & ticket attachments (if Pre-flight passed).** Finish this step
    before dispatching scouts so downloaded files are on disk and `{PROFILE}` is known.
@@ -136,9 +137,12 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
    `^[a-z0-9][a-z0-9_-]{0,31}$` before passing `--profile`.
    - **Extract `<profile>`:** Read `<profile>` from `**Instance:** <profile> (<host>)` in
      the conversation's `analyze-jira-ticket` summary (or explicit user input) and
-     validate it against `^[a-z0-9][a-z0-9_-]{0,31}$`. (If `**Instance:** <host>` has no
-     profile name, or the summary was provided manually, `<profile>` is not yet known;
-     never pass an unvalidated profile name to the shell.)
+     validate it against `^[a-z0-9][a-z0-9_-]{0,31}$`. Never pass an unvalidated profile
+     name to the shell: if an explicit user-supplied profile fails validation, record the
+     invalid profile name under `What is missing` and skip download and `Atlassian scout`
+     without guessing; if a profile from a pasted summary fails validation (or
+     `**Instance:** <host>` has no profile name, or the summary was provided manually),
+     treat `<profile>` as unknown so Step 3 resolves locally via `atlctl profile resolve`.
    - **Ticket attachments:** Logs, stack traces and screenshots attached to the ticket
      are evidence. If attachments are already on disk in
      `docs/jira-attachments/<KEY>/` (for example from an earlier `analyze-jira-ticket`
@@ -216,7 +220,8 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
      `none` so the subagent resolves `atlctl:cli` from its own `### Available skills`; in
      Claude Code pass `none`), alongside `{ERROR_TEXT}`, `{TERMS}`, and `{TICKET_KEY}`.
    - Pass any Confluence instance notes (host/profile or cross-instance wiki URLs) from
-     `analyze-jira-ticket`'s `Linked Resources` in `{EVIDENCE}` and `{TERMS}`.
+     `analyze-jira-ticket`'s `Linked Resources` in `{TERMS}` for `Atlassian scout` (and in
+     `{EVIDENCE}` for Code/Neighbour scouts when relevant).
 
 Give each scout the evidence and its territory. Do not script how to search — scouts
 find their own way in.
