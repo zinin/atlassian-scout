@@ -104,13 +104,15 @@ grok plugin install zinin/atlassian-scout --trust
   in the report). **Data Center only:** Atlassian Cloud is not supported until `atlctl`
   adds it.
 - **Recommended (Security, Read-Only & Sandboxes):** `atlassian-scout` only reads Jira
-  and Confluence, and `investigate-bug` / `investigate-feature` enforce their read-only
-  discipline by instruction rather than hard tooling boundaries. For defence in depth
-  against untrusted ticket/page content, set `read_only: true` on instances in `atlctl`
-  and/or configure host command permissions from `atlctl`'s
+  and Confluence, and all four skills enforce their read-only discipline by instruction
+  inside shell-capable subagents rather than by hard tooling boundaries. For defence in
+  depth against untrusted ticket/page content, set `read_only: true` on instances in
+  `atlctl` and/or configure host command permissions from `atlctl`'s
   `skills/cli/references/safety.md` (recipes for Claude Code, Antigravity, and Codex;
-  note that host permission rules prompt on matching flags or write commands as an
-  accidental-write guard rather than a hard security boundary). Because `atlctl` runs
+  Claude Code's lexical `ask` rules prompt on write/file flags as an accidental-write
+  guard rather than a hard security boundary, whereas prefix-based rules in Antigravity
+  and Codex prompt on write subcommands but cannot filter `-o`/`--output`/`--dir` flags
+  on allowed read commands). Because `atlctl` runs
   inside the shell sandbox (unlike an external MCP server), allow outbound network access
   to your Jira/Confluence hosts as well as access to `~/.config/atlctl/config.yaml` and
   `~/.cache/atlctl/projects.json` — or approve sandbox escalation when prompted. In
