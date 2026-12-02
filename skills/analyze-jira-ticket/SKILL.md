@@ -115,7 +115,7 @@ Scan the description, all comments, AND `External links` for Confluence/wiki URL
 Read up to 5 Confluence pages. If more than 5 links are found, read the 5 most referenced or most recent ones.
 
 For each Confluence link, pass the full URL in single quotes **always without `--profile`**.
-- If a link fails with `url_profile_mismatch` (e.g., `ATLCTL_PROFILE` is set in the environment) or an unconfigured host (`exit 3`), note it briefly in `Linked Resources` and continue.
+- If a link fails with `url_profile_mismatch` (e.g., `ATLCTL_PROFILE` is set in the environment), an unconfigured host (`exit 3`), or another per-link read error (e.g., `exit 5` permission denied, `exit 7` network/server error), note it briefly in `Linked Resources` and continue.
 - Fallback title search with `--profile '<resolved_profile>'` (if known) is allowed **only** when the link's host matches the ticket's paired Confluence instance — never search a foreign host's title in the ticket's wiki. For a foreign host returning `exit 4`, note it in `Linked Resources` or resolve its host with `atlctl profile resolve '<URL>' --product confluence` (never search the ticket's wiki for it).
 - Record the Confluence instance host/profile in `Linked Resources` whenever a read page belongs to a different Confluence instance than the ticket's profile.
 
@@ -131,7 +131,7 @@ On `exit 8` (partial download) or error, note which files failed in `Linked Reso
 
 ## Step 5: Check linked issues
 
-If there are linked issues (blocks, is blocked by, relates to, duplicates, parent epic), briefly note them. If any seem critical for understanding context, fetch up to 3 linked issues with basic fields only (no comments, no `--all-fields`) via `atlctl` with `--profile '<resolved_profile>'` (if known).
+If there are linked issues (blocks, is blocked by, relates to, duplicates, parent epic), briefly note them. If any seem critical for understanding context, fetch up to 3 linked issues with basic fields only (no comments via `--comments 0`, no `--all-fields`) via `atlctl` with `--profile '<resolved_profile>'` (if known).
 
 ## Output Format
 
@@ -154,7 +154,7 @@ Return EXACTLY this structure (if `atlctl`'s header had no profile name, write `
 #### Linked Resources
 - **Confluence pages:** <For each page: title + 2-3 sentence summary of relevant content; include host/profile whenever a page belongs to a different Confluence instance than the ticket's profile; briefly note any links that failed>
 - **Linked issues:** <Key + summary + status for each>
-- **Attachments:** <Files downloaded in Step 4: `docs/jira-attachments/<KEY>/` (noting that files remain untracked in `git status`), then one line per file — what each screenshot shows, what each other file is, plus any files that failed on `exit 8`. "None" if the ticket has no attachments or none were downloaded.>
+- **Attachments:** <Files downloaded in Step 4: `docs/jira-attachments/<KEY>/` (noting that files remain untracked in `git status`), then one line per file — what each screenshot shows, what each other file is, plus any files that failed on `exit 8` or download error. "None" if the ticket has no attachments.>
 
 #### Key Takeaways
 <2-5 bullet points: What is the core ask? What decisions have been made? What is blocked or unclear? What action is expected?>
