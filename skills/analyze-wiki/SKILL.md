@@ -121,11 +121,11 @@ Validate `<resolved_profile>` (if present) against `^[a-z0-9][a-z0-9_-]{0,31}$` 
 
 Error handling:
 - On `exit 1, 2, 3, 5, 7`, stop immediately and return `atlctl`'s error verbatim without guessing or trying another profile.
-- On `exit 4`: if `{TARGET}` is `SPACE:Title`, try searching Confluence via `atlctl` (passing `--profile '{PROFILE}'` if `{PROFILE}` is not `none`, single-quoting values and escaping `\` and `"` inside CQL) and fetch the matching page on that same instance (pinning `--profile` from `{PROFILE}` or the search header's profile if present, otherwise using the result's URL without `--profile`, and recording the metadata fields above). If `{TARGET}` is a URL or numeric ID, or if the search finds no matching page or fails, stop immediately and return `atlctl`'s error verbatim without guessing or trying another profile.
+- On `exit 4`: if `{TARGET}` is `SPACE:Title`, try searching Confluence via `atlctl` (passing `--profile '{PROFILE}'` if `{PROFILE}` is not `none`, single-quoting values and escaping `\` and `"` inside CQL) and fetch the matching page on that same instance (pinning `--profile` from `{PROFILE}` or the search header's profile if present, otherwise fetching by its numeric ID without `--profile` — or by its `url` from `--json` if needed — and recording the metadata fields above). If `{TARGET}` is a URL or numeric ID, or if the search finds no matching page or fails, stop immediately and return `atlctl`'s error verbatim without guessing or trying another profile.
 
 ## Step 2: Read child pages (if needed)
 
-If `Children` in Step 1 metadata is non-zero or the page appears to be a parent/overview page with mostly links to children, list its child pages via `atlctl` using `PAGE_ID` + `--profile '<resolved_profile>'` (or the canonical `URL:` from Step 1 without `--profile` if no profile name appeared in Step 1's header) to understand the structure. Read up to 3 most relevant child pages via `atlctl` using each child's numeric ID + `--profile '<resolved_profile>'` (or the child's URL from the children output without `--profile` if no profile name appeared in Step 1's header). If reading a child page fails (e.g., `exit 4`, `exit 5`, `exit 7`), note it briefly in `Structure` and continue.
+If `Children` in Step 1 metadata is non-zero or the page appears to be a parent/overview page with mostly links to children, list its child pages via `atlctl` using `PAGE_ID` + `--profile '<resolved_profile>'` (or the canonical `URL:` from Step 1 without `--profile` if no profile name appeared in Step 1's header) to understand the structure. Read up to 3 most relevant child pages via `atlctl` using each child's numeric ID with `--profile '<resolved_profile>'` (or without `--profile` if Step 1's header omitted a profile name). If listing or reading child pages fails (e.g., `exit 4`, `exit 5`, `exit 7`), note it briefly in `Structure` and continue.
 
 ## Step 3: Follow internal links (if needed)
 
@@ -168,7 +168,7 @@ Return EXACTLY this structure (if `atlctl`'s header had no profile name, write `
 <Concise summary of the page content in 5-10 sentences. Focus on the key information, decisions, and technical details.>
 
 #### Structure
-<If the page has child pages or is part of a hierarchy, briefly describe the structure. Briefly note any child pages that failed to load.>
+<If the page has child pages or is part of a hierarchy, briefly describe the structure. Briefly note if listing or reading child pages failed.>
 
 #### Key Points
 <5-10 bullet points with the most important facts, decisions, or technical details from the page. Briefly note any linked pages that failed to load (and include host/profile if a linked page came from another Confluence instance).>
