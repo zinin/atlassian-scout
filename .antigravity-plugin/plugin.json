@@ -3,7 +3,7 @@
   "name": "atlassian-scout",
   "displayName": "Atlassian Scout",
   "version": "0.7.0",
-  "description": "Jira ticket analysis, Confluence page reading, and cross-repository investigation of bugs and of new work via context-protecting subagents",
+  "description": "Jira and Confluence Data Center ticket analysis, page reading, and cross-repository investigation of bugs and new work via context-protecting subagents",
   "suggestedPrompts": [
     "Analyze Jira ticket PROJ-123",
     "Read Confluence page 123456789 and summarize its key decisions",
@@ -21,6 +21,8 @@
     "jira",
     "confluence",
     "atlassian",
+    "atlctl",
+    "data-center",
     "bug-investigation",
     "root-cause-analysis",
     "feature-analysis",

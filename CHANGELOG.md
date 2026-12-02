@@ -2,6 +2,32 @@
 
 All notable changes to atlassian-scout will be documented here.
 
+## [Unreleased]
+
+### Changed
+- **BREAKING: Migrated from `mcp-atlassian` to the companion `atlctl` plugin (`>= 0.1.0`).**
+  All four skills (`analyze-jira-ticket`, `analyze-wiki`, `investigate-bug`,
+  `investigate-feature`) and both scout prompt templates now read Jira, Confluence, and
+  attachments through `atlctl` instead of an MCP server or bundled Python script.
+  - **Multi-instance Data Center support:** `analyze-jira-ticket` and `analyze-wiki`
+    accept full Jira/Confluence URLs verbatim (including `/x/` short links) and an
+    optional `--profile`; `investigate-bug` and `investigate-feature` carry the resolved
+    `**Instance:**` over from the ticket summary; linked Confluence URLs resolve across
+    instances; and `Atlassian scout` degrades cleanly per product when a profile
+    configures only Jira or only Confluence.
+  - **Data Center only:** Atlassian Cloud is not supported until `atlctl` adds Cloud
+    support.
+  - **Migration:** remove `mcp-atlassian` from your MCP configs if nothing else uses it,
+    install the companion [atlctl](https://github.com/zinin/atlctl) plugin
+    (`atlctl@zinin`), and run its `setup` skill (`/atlctl:setup` in Claude Code /
+    Antigravity) to install the `atlctl` CLI and configure your profiles.
+
+### Removed
+- `mcp-atlassian` integration across all skills and scout prompt templates.
+- `scripts/atlassian-attachments.py`, `scripts/atlassian_attachments/`, and `tests/`
+  (replaced by `atlctl`'s built-in attachment download commands; Python 3 is no longer
+  required).
+
 ## [0.7.0] - 2026-11-30
 
 ### Added
