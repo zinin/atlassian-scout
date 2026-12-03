@@ -1,6 +1,6 @@
 {
   "name": "atlassian-scout",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "displayName": "Atlassian Scout",
   "description": "Jira and Confluence Data Center ticket analysis, page reading, and cross-repository investigation of bugs and new work via context-protecting subagents",
   "author": { "name": "Alexander V. Zinin", "email": "azinin@gmail.com", "url": "https://github.com/zinin" },

@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "atlassian-scout",
   "displayName": "Atlassian Scout",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Jira and Confluence Data Center ticket analysis, page reading, and cross-repository investigation of bugs and new work via context-protecting subagents",
   "suggestedPrompts": [
     "Analyze Jira ticket PROJ-123",

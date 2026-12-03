@@ -2,7 +2,7 @@
 
 All notable changes to atlassian-scout will be documented here.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-03
 
 ### Changed
 - **BREAKING: Migrated from `mcp-atlassian` to the companion `atlctl` plugin (`>= 0.1.0`).**
