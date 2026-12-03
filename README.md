@@ -23,8 +23,9 @@ output.
   traces the bug from the ticket summary into the code, scouting the current repository,
   neighbouring projects, git history and related tickets in parallel subagents, then
   reports a root cause with a fix plan. Bugs only, and strictly read-only — it never
-  edits code; the only things it puts on disk are the ticket's attachments and, once
-  you confirm, its report.
+  edits code; the only things it puts in your repository are the ticket's attachments
+  and, once you confirm, its report (outside it, `atlctl` may refresh its own project
+  cache).
 - **`/atlassian-scout:investigate-feature [PROJ-123]`** — the non-bug counterpart, which
   also runs after `analyze-jira-ticket`: grounds the request in code (what is being asked,
   draft acceptance criteria tagged by source, where the work lands, which precedents it
@@ -38,7 +39,7 @@ output.
 Attachment downloads are delegated to `atlctl`, which writes files straight to disk so
 contents never enter the LLM context as base64.
 
-Files land unchanged in `docs/jira-attachments/<KEY>/` and
+Files land in `docs/jira-attachments/<KEY>/` and
 `docs/wiki-attachments/<pageId>-<slug>/` (resolved from the root of the git repository,
 or the current directory outside a repository). They remain untracked in `git status`;
 the plugin does not touch your `.gitignore`.
@@ -112,13 +113,16 @@ grok plugin install zinin/atlassian-scout --trust
   Claude Code's lexical `ask` rules prompt on write/file flags as an accidental-write
   guard rather than a hard security boundary, whereas prefix-based rules in Antigravity
   and Codex prompt on write subcommands but cannot filter `-o`/`--output`/`--dir` flags
-  on allowed read commands). Because `atlctl` runs
-  inside the shell sandbox (unlike an external MCP server), allow outbound network access
-  to your Jira/Confluence hosts as well as access to `~/.config/atlctl/config.yaml` and
-  `~/.cache/atlctl/projects.json` — or approve sandbox escalation when prompted. In
-  Antigravity, subagents inherit the parent's workspace folders, so add neighbouring
-  repositories via `--add-dir` / `/add-dir` (CLI) or project folders (App) when
-  investigating across repos, or approve out-of-workspace reads when prompted.
+  on allowed read commands). Because `atlctl` runs inside the shell sandbox (unlike an
+  external MCP server), allow outbound network access to your Jira/Confluence hosts as
+  well as access to `~/.config/atlctl/config.yaml` and `~/.cache/atlctl/projects.json` —
+  or approve sandbox escalation when prompted. These are the Linux/macOS default paths:
+  `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` move them, and on Windows they are
+  `%APPDATA%\atlctl\config.yaml` and `%LOCALAPPDATA%\atlctl\cache\projects.json`. The
+  skills' shell recipes (`'\''` quoting, `set -o pipefail`) assume a POSIX shell such as
+  bash or zsh. In Antigravity, subagents inherit the parent's workspace folders, so add
+  neighbouring repositories via `--add-dir` / `/add-dir` (CLI) or project folders (App)
+  when investigating across repos, or approve out-of-workspace reads when prompted.
 - **Recommended:** [superpowers](https://github.com/obra/superpowers) — `investigate-bug`
   hands off to `superpowers:brainstorming` when the fix has open design questions, and
   `investigate-feature` hands off to it as its default outcome. Without it both skills

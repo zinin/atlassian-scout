@@ -172,8 +172,10 @@ Report commit hash, date, author and the line that changed — not a retold diff
    - Never try to interactively ask the user on `exit 3`; follow the error-handling rules
      below.
    - For large (`>100 KiB`) or harness-truncated stdout, inspect slices via read-only pipes
-     with `set -o pipefail` (e.g., `set -o pipefail; atlctl ... | sed -n '1,400p'`,
-     `| grep -n`); if `hint: output is >100 KB` appears on `stderr` and part of the output
+     with `set -o pipefail` (e.g., `set -o pipefail; atlctl ... | sed -n '1,400p'` or
+     `set -o pipefail; atlctl ... | { grep -n '<pattern>' || true; }` — a filter must not
+     fail on its own, or its status hides `atlctl`'s exit code: never a bare `| grep`, and
+     no `head`); if `hint: output is >100 KB` appears on `stderr` and part of the output
      was not inspected, note that in `NOT FOUND`.
    - If the harness sandbox blocks network access, `PATH`, `~/.config/atlctl/config.yaml`,
      or `~/.cache/atlctl/projects.json`, escalate via the harness's normal approval
@@ -187,7 +189,10 @@ Report commit hash, date, author and the line that changed — not a retold diff
      `--profile '<profile>'` (if the `Profile` value is neither `none` nor valid, record
      `NOT FOUND: atlctl profile/config error — invalid profile name` and stop without
      passing it to the shell).
-   - Escape `\` and `"` inside JQL and CQL string literals.
+   - Escape `\` and `"` inside string literals of raw JQL and CQL queries you write
+     yourself (the query argument of `jira search` / `wiki search`); never pre-escape
+     values passed to `wiki search --text`, `--title`, or `--space` — `atlctl` escapes
+     those itself.
 
 4. Profile & URL handling:
    - Profile: {PROFILE}
@@ -204,12 +209,15 @@ Report commit hash, date, author and the line that changed — not a retold diff
      with `--profile` or a `Profile: none` directory/default profile): degrade per-product,
      keep the other product's findings, and record the missing product in `NOT FOUND`
      without guessing another profile.
-   - Other `exit 3` (missing config or token, `profile_not_found`, ambiguity, or
-     `url_profile_mismatch` from `ATLCTL_PROFILE`): record
+   - Other `exit 3` (missing config or token; `profile "<name>" does not exist` —
+     `profile_not_found`; ambiguity; or `URL host <host> does not belong to profile
+     "<name>"` — `url_profile_mismatch` — from `ATLCTL_PROFILE`): record
      `NOT FOUND: atlctl profile/config error — <message>` and stop searching that product
      without guessing another profile. (For an individual cross-instance URL that fails
-     with `url_profile_mismatch` or an unconfigured host, record it in `NOT FOUND` and
-     continue with the remaining searches.)
+     with `url_profile_mismatch` or `instance <host> is not configured for ...` — an
+     unconfigured host — record it in `NOT FOUND` and continue with the remaining
+     searches.) In text mode `atlctl` prints only `error: <message>`; the codes named
+     here are its `--json` names.
    - `exit 1` (rejected JQL/CQL): retry once with a simplified query; if it still fails,
      record the error in `NOT FOUND`.
    - `exit 5` (permission denied) or `exit 7` (network/timeout/429/5xx): record the error

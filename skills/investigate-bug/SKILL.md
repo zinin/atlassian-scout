@@ -56,14 +56,15 @@ Investigating is not fixing. For the whole run:
 - Never run an unbounded recursive scan of the filesystem or your home directory.
   Listing the repository's parent directory is fine; if that is not enough, ask the user
   where the related repositories live.
-- The only files you may ever create inside the repository are the ticket's attachments,
-  written to `docs/jira-attachments/<KEY>/` by `atlctl jira attachment download` (without
-  `--dir`; never pass `-o`, `--output`, or `--dir`), and the report — and the report only
-  after the user confirms it. Both appear in `git status`: say so when you report the
+- The only files you may ever create are the ticket's attachments, written to
+  `docs/jira-attachments/<KEY>/` by `atlctl jira attachment download` (without `--dir`;
+  never pass `-o`, `--output`, or `--dir`), and the report — and the report only after
+  the user confirms it. Both appear in `git status`: say so when you report the
   downloads, as you do when you offer to save the report. Runner caches from a test or
-  build the user already approved are the one other in-repo exception: do not commit
-  them, and do not delete them unasked. Outside the repository, `atlctl` may also create
-  or refresh its own project cache at `~/.cache/atlctl/projects.json`.
+  build the user already approved are the one other exception inside the repository: do
+  not commit them, and do not delete them unasked. Outside the repository, the sole
+  exception is `atlctl`'s own project cache at `~/.cache/atlctl/projects.json`, which
+  `atlctl` may create or refresh.
 
 Urgency does not lift this. A production outage is a reason to report faster, not a
 reason to start editing someone else's repository.
@@ -131,10 +132,18 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
 
 3. **Profile resolution & ticket attachments (if Pre-flight passed).** Finish this step
    before dispatching scouts so downloaded files are on disk and `{PROFILE}` is known.
-   Apply these quoting and validation rules to every Recon `atlctl` call: wrap every
-   ticket key or untrusted argument in single quotes `'...'`, escaping any embedded `'`
-   as `'\''` (never double quotes), and validate any profile name against
-   `^[a-z0-9][a-z0-9_-]{0,31}$` before passing `--profile`.
+   Apply these rules to every Recon `atlctl` call: wrap every ticket key or untrusted
+   argument in single quotes `'...'`, escaping any embedded `'` as `'\''` (never double
+   quotes); validate any profile name against `^[a-z0-9][a-z0-9_-]{0,31}$` before passing
+   `--profile`; validate the ticket key against `^[A-Za-z][A-Za-z0-9_]+-[0-9]+$` before
+   passing it to `atlctl` — if it does not match, treat `{TICKET_KEY}` as unknown for
+   every Recon `atlctl` call (no download, no key-based resolution) and record that under
+   `What is missing`; and if the harness sandbox blocks network access, `PATH`,
+   `~/.config/atlctl/config.yaml`, or `~/.cache/atlctl/projects.json`, re-run the same
+   command through the harness's normal approval mechanism (e.g., `BypassSandbox: true`
+   in Antigravity) before treating its failure as an `atlctl` error. In text mode
+   `atlctl` prints an error only as `error: <message>`, without its code: match the
+   message quoted below; the code in parentheses is what `--json` would report.
    - **Extract `<profile>`:** Read `<profile>` from `**Instance:** <profile> (<host>)` in
      the conversation's `analyze-jira-ticket` summary (or explicit user input) and
      validate it against `^[a-z0-9][a-z0-9_-]{0,31}$`. Never pass an unvalidated profile
@@ -147,31 +156,36 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
      are evidence. If attachments are already on disk in
      `docs/jira-attachments/<KEY>/` (for example from an earlier `analyze-jira-ticket`
      run in this workspace), or if `analyze-jira-ticket` confirmed the ticket has no
-     attachments, skip downloading. Otherwise, when `{TICKET_KEY}` is known, run
-     `atlctl jira attachment download '<KEY>'` (adding `--profile '<profile>'` if
-     `<profile>` is known; never pass `--dir`, `-o`, or `--output`).
-     - If a `<profile>` taken from a pasted or colleague summary fails with
-       `profile_not_found` (`exit 3`), resolve locally via
+     attachments, skip downloading. Otherwise, when `{TICKET_KEY}` is known: if
+     `<profile>` is still unknown, resolve it locally first, as **Verify or resolve
+     `<profile>`** below describes (its `Rule:` check included), and when that resolution
+     fails follow that bullet instead of downloading; then run
+     `atlctl jira attachment download '<KEY>' --profile '<profile>'` (never pass `--dir`,
+     `-o`, or `--output`).
+     - If a `<profile>` taken from a pasted or colleague summary fails with `exit 3` and
+       `profile "<name>" does not exist` (`profile_not_found`) or
+       `profile "<name>" has no Jira instance` (`missing_product`) — the local profile of
+       that name is not the one that produced the summary — resolve locally via
        `atlctl profile resolve '<KEY>' --product jira`. Check its `Rule:` line (if
        neither `url` nor `project_key`, record the resolved profile and `Rule:` in the
        report under `What is missing`), validate the resolved `<profile>` against
        `^[a-z0-9][a-z0-9_-]{0,31}$`, and retry
        `atlctl jira attachment download '<KEY>' --profile '<profile>'`. If
        `atlctl profile resolve` itself exits `3`, record the error under `What is missing`
-       and skip both the download and `Atlassian scout` without guessing. (If an explicit
-       user-supplied profile returns `exit 3`, record the error under `What is missing`
-       and skip the download and `Atlassian scout` without guessing.)
-     - If `<profile>` was not yet known before downloading, capture `<profile>` from
-       `[<profile> · <host>]` in the download header and validate it against
-       `^[a-z0-9][a-z0-9_-]{0,31}$`.
+       and skip both the download and `Atlassian scout` without guessing.
+     - If a profile the user named explicitly fails with `exit 3` and
+       `profile "<name>" has no Jira instance` (`missing_product`), only Jira is missing
+       for it: skip the download, record that under `What is missing`, and still dispatch
+       `Atlassian scout` with that profile — the scout degrades per product and keeps its
+       Confluence search.
+     - Any other `exit 3` from the download: record `atlctl`'s error under
+       `What is missing` and skip the download and `Atlassian scout` without guessing.
      - Never hand the download to a scout: every scout prompt carries a `READ-ONLY` block
        forbidding it to create files, and you are the one who reports what the download
        put in `git status`.
-     - On `exit 8` (partial download) or download failure, note which files failed or the
-       error under `What is missing` and continue without the missing attachments — never
-       fall back to REST or MCP base64 downloads. (If downloading without a profile fails
-       with `exit 3`, record `atlctl`'s error under `What is missing` and skip
-       `Atlassian scout` without guessing.)
+     - On `exit 8` (partial download) or another download failure, note which files
+       failed or the error under `What is missing` and continue without the missing
+       attachments — never fall back to REST or MCP base64 downloads.
      - Once attachments are on disk in `docs/jira-attachments/<KEY>/`, remember to report
        them as untracked in `git status` and name any proposed tests by path rather than
        an auto-discovering runner (`pytest`, `npm test`, `go test ./...`). Sample large
@@ -184,19 +198,25 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
        user) and no attachment download ran to verify it, run
        `atlctl profile resolve '<KEY>' --product jira --profile '<profile>'` (fast local
        lookup; zero extra cost when `analyze-jira-ticket` ran in this session). On
-       `exit 0`, keep `<profile>`; on `exit 3` with `profile_not_found`, treat `<profile>`
-       as unknown and resolve locally below; on any other `exit 3`, record `atlctl`'s error
-       under `What is missing` and skip `Atlassian scout` without guessing.
-     - If `<profile>` is still unknown (e.g., a manual summary where attachments are
-       already on disk or skipped/failed without a profile header, `**Instance:** <host>`
-       without a profile name, or `profile_not_found` above), run
-       `atlctl profile resolve '<KEY>' --product jira`:
+       `exit 0`, keep `<profile>`; on `exit 3` with `profile "<name>" does not exist`
+       (`profile_not_found`) or `profile "<name>" has no Jira instance`
+       (`missing_product`), treat `<profile>` as unknown and resolve locally below; on
+       any other `exit 3`, record `atlctl`'s error under `What is missing` and skip
+       `Atlassian scout` without guessing.
+     - If `<profile>` is still unknown and this resolution has not already run for the
+       download (e.g., a manual summary whose attachments are on disk or confirmed
+       absent, `**Instance:** <host>` without a profile name, or a pasted profile
+       rejected above), run `atlctl profile resolve '<KEY>' --product jira`:
        - Capture `<profile>` (validated against `^[a-z0-9][a-z0-9_-]{0,31}$`) and inspect
          its `Rule:` line. If `Rule:` is neither `url` nor `project_key` (fell back to
          `dir` or `default`), record the resolved profile and `Rule:` value in the report
          under `What is missing`.
-       - On `exit 3`, record `atlctl`'s error under `What is missing` and skip
-         `Atlassian scout` without guessing another profile.
+       - On `exit 3` with `profile "<name>" has no Jira instance` (`missing_product`) —
+         the `dir` or `default` profile has no Jira — skip the download, record that under
+         `What is missing`, and still dispatch `Atlassian scout` with `Profile: none`: its
+         own resolution reaches the same profile and keeps the Confluence search.
+       - On any other `exit 3`, record `atlctl`'s error under `What is missing` and skip
+         the download and `Atlassian scout` without guessing another profile.
    - **No ticket key:** Only when no ticket key is known and `<profile>` is still unknown,
      set `{PROFILE}` to `none` (`Profile: none`) for `Atlassian scout`.
 
@@ -222,13 +242,14 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
      value is not known yet — `{BOUNDARY}` especially — pass `unknown — find it yourself`
      rather than serializing the scouts to discover it first.
    - For `Atlassian scout` (when not skipped in Steps 2–3), substitute `{PROFILE}` (the
-     validated `<profile>` from Step 3, or `none` only if no ticket key is known and
-     `<profile>` is still unknown) and
-     `{ATLCTL_CLI_SKILL_PATH}` (the absolute path to the `atlctl` plugin's
-     `skills/cli/SKILL.md` if visible in the parent's skill catalog — in Codex, expand
-     compressed aliases like `r0/...` via `### Skill roots` if present, otherwise pass
-     `none` so the subagent resolves `atlctl:cli` from its own `### Available skills`; in
-     Claude Code pass `none`), alongside `{ERROR_TEXT}`, `{TERMS}`, and `{TICKET_KEY}`.
+     validated `<profile>` from Step 3; `none` only if no ticket key is known and
+     `<profile>` is still unknown, or when Step 3's local resolution hit
+     `missing_product`) and `{ATLCTL_CLI_SKILL_PATH}` (the absolute path to the `atlctl`
+     plugin's `skills/cli/SKILL.md` if visible in the parent's skill catalog — in Codex,
+     expand compressed aliases like `r0/...` via `### Skill roots` if present, otherwise
+     pass `none` so the subagent resolves `atlctl:cli` from its own
+     `### Available skills`; in Claude Code pass `none`), alongside `{ERROR_TEXT}`,
+     `{TERMS}`, and `{TICKET_KEY}`.
    - Pass any Confluence instance notes (host/profile or cross-instance wiki URLs) from
      `analyze-jira-ticket`'s `Linked Resources` in `{TERMS}` for `Atlassian scout` (and in
      `{EVIDENCE}` for Code/Neighbour scouts when relevant).
