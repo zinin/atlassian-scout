@@ -42,7 +42,11 @@ contents never enter the LLM context as base64.
 Files land in `docs/jira-attachments/<KEY>/` and
 `docs/wiki-attachments/<pageId>-<slug>/` (resolved from the root of the git repository,
 or the current directory outside a repository). They remain untracked in `git status`;
-the plugin does not touch your `.gitignore`.
+the plugin does not touch your `.gitignore`. Folders are not split by instance: tickets
+with the same key on two Jira instances (or pages with the same ID on two Confluence
+instances) share one folder, where `atlctl` skips a file of the same name and size and
+replaces one of a different size. The skills describe and use only the files `atlctl`
+reports for the current ticket or page.
 
 ## Install
 

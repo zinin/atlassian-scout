@@ -136,7 +136,7 @@ For each Confluence link, pass the full URL in single quotes **always without `-
 
 If the ticket has attachments, download them via `atlctl` (reusing Step 1's single-quoted `Target` value with `--profile '<profile>'` only when the `Profile` value is not `none`, or canonical `<TICKET_KEY>` with `--profile '<resolved_profile>'` if known; never pass `--dir`).
 
-Files are written to `docs/jira-attachments/<KEY>/` and remain untracked in `git status`. Report `docs/jira-attachments/<KEY>/` in the summary and warn that the downloaded files remain untracked in `git status`.
+Files are written to `docs/jira-attachments/<KEY>/` and remain untracked in `git status`. Report `docs/jira-attachments/<KEY>/` in the summary and warn that the downloaded files remain untracked in `git status`. That folder is shared by every Jira instance that has a ticket with this key, so only the files that `atlctl`'s download report lists for this ticket (status `downloaded`, `skipped` or `rebuilt`) belong to it: inspect and describe only those, never other files already in the folder, and if the folder holds files the report does not list, say so in `Attachments` (they may come from another instance's ticket with the same key).
 
 Inspect whatever matters for the summary: inspect images directly, and sample large text files with `head` or `grep` rather than reading them whole. Describe what screenshots show and what the other files are.
 
@@ -167,7 +167,7 @@ Return EXACTLY this structure (if `atlctl`'s header had no profile name, write `
 #### Linked Resources
 - **Confluence pages:** <For each page: title + 2-3 sentence summary of relevant content; include host/profile and full page URL whenever a page belongs to a different Confluence instance than the ticket's profile; briefly note any links that failed>
 - **Linked issues:** <Key + summary + status for each; briefly note any linked issues that failed to load>
-- **Attachments:** <Files downloaded in Step 4: `docs/jira-attachments/<KEY>/` (noting that files remain untracked in `git status`), then one line per file — what each screenshot shows, what each other file is, plus any files that failed on `exit 8` or download error. "None" if the ticket has no attachments.>
+- **Attachments:** <Files downloaded in Step 4: `docs/jira-attachments/<KEY>/` (noting that files remain untracked in `git status`), then one line per file the download reported for this ticket — what each screenshot shows, what each other file is, plus any files that failed on `exit 8` or download error, and a note if the folder also holds files not reported for this ticket. "None" if the ticket has no attachments.>
 
 #### Key Takeaways
 <2-5 bullet points: What is the core ask? What decisions have been made? What is blocked or unclear? What action is expected?>

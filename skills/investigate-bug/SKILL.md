@@ -155,14 +155,19 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
      `<profile>`** below. A summary without an `**Instance:**` line leaves `<profile>`
      unknown, to be resolved locally by key.
    - **Ticket attachments:** Logs, stack traces and screenshots attached to the ticket
-     are evidence. If attachments are already on disk in
-     `docs/jira-attachments/<KEY>/` (for example from an earlier `analyze-jira-ticket`
-     run in this workspace), or if `analyze-jira-ticket` confirmed the ticket has no
-     attachments, skip downloading. Otherwise, when `{TICKET_KEY}` is known: settle
-     `<profile>` first, as **Verify or resolve `<profile>`** below describes, and when
-     that fails follow that bullet instead of downloading; then run
+     are evidence. If `analyze-jira-ticket` summarized this ticket earlier in this
+     session, its `Attachments` list names the ticket's files, already on disk in
+     `docs/jira-attachments/<KEY>/`: use those and skip downloading (also when it
+     confirmed the ticket has no attachments). Otherwise, when `{TICKET_KEY}` is known,
+     download even if that folder already exists — it is shared by every Jira instance
+     with a ticket of this key, and `atlctl` skips files already there with the same
+     size: settle `<profile>` first, as **Verify or resolve `<profile>`** below
+     describes, and when that fails follow that bullet instead of downloading; then run
      `atlctl jira attachment download '<KEY>' --profile '<profile>'` (never pass `--dir`,
-     `-o`, or `--output`).
+     `-o`, or `--output`). Only the files its report lists (status `downloaded`,
+     `skipped` or `rebuilt`) are this ticket's evidence; other files in the folder are
+     not. If no download could run, files already in the folder may still be read, with
+     a note under `What is missing` that their instance was not verified.
      - If a profile the user named explicitly fails with `exit 3` and
        `profile "<name>" has no Jira instance` (`missing_product`), only Jira is missing
        for it: skip the download, record that under `What is missing`, and still dispatch

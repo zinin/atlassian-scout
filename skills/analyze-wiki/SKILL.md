@@ -145,7 +145,7 @@ List page comments via `atlctl` using `PAGE_ID` + `--profile '<resolved_profile>
 
 If `Attachments > 0` in Step 1 metadata and the attachments matter for the summary or question, download them via `atlctl` using `PAGE_ID` + `--profile '<resolved_profile>'` (or the canonical `URL:` from Step 1 without `--profile` if no profile name appeared in Step 1's header; never pass `--dir`).
 
-Files are written to `docs/wiki-attachments/<pageId>-<slug>/` and remain untracked in `git status`. Report `docs/wiki-attachments/<pageId>-<slug>/` in the summary and warn that the downloaded files remain untracked in `git status`.
+Files are written to `docs/wiki-attachments/<pageId>-<slug>/` and remain untracked in `git status`. Report `docs/wiki-attachments/<pageId>-<slug>/` in the summary and warn that the downloaded files remain untracked in `git status`. That folder is matched by page ID, so a page with the same ID on another Confluence instance shares it: inspect and describe only the files that `atlctl`'s download report lists for this page (status `downloaded`, `skipped` or `rebuilt`), never other files already in the folder, and if the folder holds files the report does not list, say so in `Attachments`.
 
 Inspect whatever matters for the summary or question: inspect images directly, and sample large text files with `head` or `grep` rather than reading them whole. Describe what screenshots show and what the other files are.
 
@@ -181,7 +181,7 @@ Return EXACTLY this structure (if `atlctl`'s header had no profile name, write `
 <Summary of discussion in comments, or "No comments" if none.>
 
 #### Attachments
-<Files downloaded in Step 5: `docs/wiki-attachments/<pageId>-<slug>/` (noting that files remain untracked in `git status`), then one line per file — what each screenshot shows, what each other file is, plus any files that failed on `exit 8` or download error. "None" if the page has no attachments or none were downloaded.>
+<Files downloaded in Step 5: `docs/wiki-attachments/<pageId>-<slug>/` (noting that files remain untracked in `git status`), then one line per file the download reported for this page — what each screenshot shows, what each other file is, plus any files that failed on `exit 8` or download error, and a note if the folder also holds files not reported for this page. "None" if the page has no attachments or none were downloaded.>
 
 {IF QUESTION WAS PROVIDED}
 #### Answer
