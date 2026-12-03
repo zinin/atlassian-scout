@@ -135,15 +135,18 @@ Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SING
    Apply these rules to every Recon `atlctl` call: wrap every ticket key or untrusted
    argument in single quotes `'...'`, escaping any embedded `'` as `'\''` (never double
    quotes); validate any profile name against `^[a-z0-9][a-z0-9_-]{0,31}$` before passing
-   `--profile`; validate the ticket key against `^[A-Za-z][A-Za-z0-9_]+-[0-9]+$` before
-   passing it to `atlctl` — if it does not match, treat `{TICKET_KEY}` as unknown for
-   every Recon `atlctl` call (no download, no key-based resolution) and record that under
-   `What is missing`; and if the harness sandbox blocks network access, `PATH`,
-   `~/.config/atlctl/config.yaml`, or `~/.cache/atlctl/projects.json`, re-run the same
-   command through the harness's normal approval mechanism (e.g., `BypassSandbox: true`
-   in Antigravity) before treating its failure as an `atlctl` error. In text mode
-   `atlctl` prints an error only as `error: <message>`, without its code: match the
-   message quoted below; the code in parentheses is what `--json` would report.
+   `--profile` (a profile named `none` may be passed with `--profile` here, but never
+   handed to `Atlassian scout`, where `Profile: none` means no profile: if Step 3 settles
+   on it, record that under `What is missing` and skip the scout); validate the ticket
+   key against `^[A-Za-z][A-Za-z0-9_]+-[0-9]+$` before passing it to `atlctl` — if it
+   does not match, treat `{TICKET_KEY}` as unknown for every Recon `atlctl` call (no
+   download, no key-based resolution) and record that under `What is missing`; and if
+   the harness sandbox blocks network access, `PATH`, `~/.config/atlctl/config.yaml`, or
+   `~/.cache/atlctl/projects.json`, re-run the same command through the harness's normal
+   approval mechanism (e.g., `BypassSandbox: true` in Antigravity) before treating its
+   failure as an `atlctl` error. In text mode `atlctl` prints an error only as
+   `error: <message>`, without its code: match the message quoted below; the code in
+   parentheses is what `--json` would report.
    - **Extract `<profile>`:** Take `<profile>` from `**Instance:** <profile> (<host>)`
      only in a summary that `analyze-jira-ticket` produced earlier in this session, or
      from explicit user input, and validate it against `^[a-z0-9][a-z0-9_-]{0,31}$`.

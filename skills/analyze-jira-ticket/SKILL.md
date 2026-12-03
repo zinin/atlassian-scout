@@ -53,7 +53,7 @@ In Antigravity, call `invoke_subagent` with `TypeName: "self"`, `Role: "Jira Tic
 
 Before dispatching, substitute these placeholders in the `description` above and in the prompt template:
 - `{TARGET}`: the Jira issue key or full Jira URL verbatim from the user's request.
-- `{PROFILE}`: the profile name explicitly given by the user after validating against `^[a-z0-9][a-z0-9_-]{0,31}$` (if invalid, **STOP** and report the invalid profile name to the user instead of passing it to the shell); otherwise `none`.
+- `{PROFILE}`: the profile name explicitly given by the user after validating against `^[a-z0-9][a-z0-9_-]{0,31}$` (if invalid, **STOP** and report the invalid profile name to the user instead of passing it to the shell; if it is `none`, **STOP** and tell the user that this plugin reserves `none` as its no-profile marker, so a profile with that name has to be renamed in `atlctl` before use); otherwise `none`.
 - `{ATLCTL_CLI_SKILL_PATH}`: the absolute path to the `atlctl` plugin's `skills/cli/SKILL.md` if visible in the parent's skill catalog (in Codex, expand compressed aliases like `r0/...` via `### Skill roots` if present, otherwise pass `none` so the subagent resolves `atlctl:cli` from its own `### Available skills`); in Claude Code pass `none`.
 
 ### Step 2: Return Summary
