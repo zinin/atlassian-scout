@@ -2,9 +2,9 @@
   "name": "atlassian-scout",
   "version": "0.7.0",
   "displayName": "Atlassian Scout",
-  "description": "Jira ticket analysis, Confluence page reading, and cross-repository investigation of bugs and of new work via context-protecting subagents",
+  "description": "Jira and Confluence Data Center ticket analysis, page reading, and cross-repository investigation of bugs and new work via context-protecting subagents",
   "author": { "name": "Alexander V. Zinin", "email": "azinin@gmail.com", "url": "https://github.com/zinin" },
   "repository": "https://github.com/zinin/atlassian-scout",
   "license": "MIT",
-  "keywords": ["agent-skills", "jira", "confluence", "atlassian", "bug-investigation", "root-cause-analysis", "feature-analysis", "requirements"]
+  "keywords": ["agent-skills", "jira", "confluence", "atlassian", "atlctl", "data-center", "bug-investigation", "root-cause-analysis", "feature-analysis", "requirements"]
 }

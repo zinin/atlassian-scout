@@ -46,17 +46,25 @@ Investigating is not fixing. For the whole run:
   or `*_test.go` would run as a test. Say so when you ask.
 - Never write anything back to Jira or Confluence.
 - Never read Jira yourself — the summary is your input, and searching belongs to the
-  Atlassian scout. The one thing you fetch from Jira is the ticket's attachments, in
-  Recon, once the gates pass.
+  Atlassian scout. In Recon, once the gates pass, the main context may run only
+  read-only `atlctl` commands: `atlctl version --json`, `atlctl profile resolve` (which
+  may query Jira's project list on cache miss), and `atlctl jira attachment download`.
+  Never load the full `atlctl:cli` skill into the main context (follow this skill's rules
+  and run `atlctl <cmd> --help` if needed, keeping write recipes out of main context),
+  and never read Jira or Confluence via `curl`, Python, REST calls, MCP tools, or by
+  opening `config.yaml`.
 - Never run an unbounded recursive scan of the filesystem or your home directory.
   Listing the repository's parent directory is fine; if that is not enough, ask the user
   where the related repositories live.
 - The only files you may ever create are the ticket's attachments, written to
-  `docs/jira-attachments/<KEY>/` by the helper script below, and the report — and the
-  report only after the user confirms it. Both appear in `git status`: say so when you
-  report the downloads, as you do when you offer to save the report. Runner caches from
-  a test or build the user already approved are the one other exception: do not commit
-  them, and do not delete them unasked.
+  `docs/jira-attachments/<KEY>/` by `atlctl jira attachment download` (without `--dir`;
+  never pass `-o`, `--output`, or `--dir`), and the report — and the report only after
+  the user confirms it. Both appear in `git status`: say so when you report the
+  downloads, as you do when you offer to save the report. Runner caches from a test or
+  build the user already approved are the one other exception inside the repository: do
+  not commit them, and do not delete them unasked. Outside the repository, the sole
+  exception is `atlctl`'s own project cache at `~/.cache/atlctl/projects.json`, which
+  `atlctl` may create or refresh.
 
 Urgency does not lift this. A production outage is a reason to report faster, not a
 reason to start editing someone else's repository.
@@ -96,54 +104,74 @@ not yours. You receive coordinates and short quotes.
 | History | `git log` / `git blame` on candidate paths, changes in the window when the bug appeared |
 | Atlassian | Similar tickets and wiki pages on the topic |
 
-- Read `${CLAUDE_SKILL_DIR}/references/scout-prompts.md` before dispatching, and use
-  those templates. If `${CLAUDE_SKILL_DIR}` was not pre-expanded by the harness (as in
-  Antigravity, Codex, or Grok), read `references/scout-prompts.md` inside this skill's
-  `SKILL.md` directory (from `<skills>`).
-- Dispatch all scouts in a SINGLE message so they run in parallel.
-- Use `subagent_type: "general-purpose"`, as the other skills in this plugin do. In
-  Antigravity, launch scouts, narrow follow-up scouts, and falsifiers via parallel
-  `invoke_subagent` calls in one turn with `TypeName: "self"` and distinct `Role` names
-  (e.g. `"Code Scout"`, `"History Scout"`, `"Falsifier - Data Flow"`), then end the turn
-  without polling so the system delivers their replies. `self` clones the parent's full
-  toolset uniformly across Antigravity CLI and App and lets `Neighbour` scouts request
-  out-of-workspace read approval when needed. Either way, that subagent can write, so
-  read-only rests on the READ-ONLY block in every template, not on tooling — never
-  dispatch a scout or falsifier without it.
-- At most 6 scouts, and at most 5 candidate neighbours. With more candidates, keep the ones
-  named in the ticket and the ones in the dependency manifests, and say which were dropped.
-  In Antigravity, subagents inherit the parent's workspace folders, so sibling repositories
-  outside the workspace need to be added to the project (`--add-dir` / `/add-dir` in CLI;
-  project folders in App) or approved for out-of-workspace reads; report any that remain
-  inaccessible under "What is missing" rather than scanning broadly.
-- Fill the templates' placeholders from the ticket evidence and your own reading. If a
-  value is not known yet — `{BOUNDARY}` especially — pass `unknown — find it yourself`
-  rather than serializing the scouts to discover it first.
-- Skip the Atlassian scout when no Atlassian MCP tool is reachable — Claude Code: no
-  `mcp__mcp-atlassian__*` tool; Codex: no `mcp__mcp_atlassian__*` tool; Grok: `search_tool`
-  finds no `mcp-atlassian__*` tool; Antigravity: no `# mcp-atlassian` server listed in
-  `<mcp_servers>` — and say so in the report instead of implying the search happened.
-- **Ticket attachments.** Logs, stack traces and screenshots attached to the ticket are
-  evidence. If `analyze-jira-ticket` already ran, they are in
-  `docs/jira-attachments/<KEY>/`; otherwise fetch them yourself with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/atlassian-attachments.py" jira <KEY>`. If
-  `${CLAUDE_PLUGIN_ROOT}` was already expanded by the harness (Claude Code), copy the path
-  verbatim; if it still reads literally `${CLAUDE_PLUGIN_ROOT}` (Antigravity, Codex, Grok),
-  resolve the plugin root as two levels up (`../..`) from this skill's `SKILL.md` directory
-  (i.e. `<plugin_root>/skills/<skill>/SKILL.md` → `<plugin_root>`) using the path in
-  `<skills>` and pass that literal absolute path to the shell — never pass an unexpanded
-  shell variable, because shell calls carry no plugin directory variables. In Antigravity's
-  terminal sandbox, the script has no outbound network and no access to paths outside the
-  workspace (such as `~/.gemini/config/mcp_config.json`): if the sandboxed run fails due to
-  sandbox restrictions, retry the same command outside the sandbox (`BypassSandbox: true`,
-  via the normal approval prompt). Never hand the download to a scout: every scout prompt carries a READ-ONLY block
-  forbidding it to create files, and you are the one who reports what the download put in
-  `git status`. If the script is not there or fails, say so in the report and go on without
-  the attachments — never fall back to the MCP attachment-download tools in any harness
-  form (including Antigravity's `call_mcp_tool` with `ServerName: "mcp-atlassian"`,
-  `ToolName: "jira_download_attachments"`), which return base64 into context instead of
-  writing to disk. Sample large logs with `grep` rather than reading them whole; scouts may
-  read the downloaded files like any other file in the tree.
+Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SINGLE message:
+
+1. **Read scout templates.** Read `${CLAUDE_SKILL_DIR}/references/scout-prompts.md` before
+   dispatching, and use those templates. If `${CLAUDE_SKILL_DIR}` was not pre-expanded by
+   the harness (as in Antigravity, Codex, or Grok), read `references/scout-prompts.md`
+   inside this skill's `SKILL.md` directory (from `<skills>`).
+
+2. **Pre-flight check (double gate for `atlctl`).** Verify both requirements before
+   downloading attachments or dispatching the Atlassian scout:
+   - **Companion `atlctl` plugin's `cli` skill is visible in this session:**
+     - Claude Code / Codex: `atlctl:cli` (`### Available skills` in Codex)
+     - Antigravity: `cli` under `.../atlctl/skills/cli/SKILL.md` in `<skills>`
+     - Grok: `cli` or `atlctl:cli` from plugin `atlctl`
+   - **`atlctl` CLI binary is installed and `>= 0.1.0`:** run `atlctl version --json` and
+     check the bare JSON `.version` field (`major.minor.patch >= 0.1.0`, accepting
+     pre-release suffixes such as `0.1.0-dev`). If the harness terminal sandbox blocks
+     network access, `PATH`, `~/.config/atlctl/config.yaml`, or
+     `~/.cache/atlctl/projects.json`, re-run through the harness's normal approval
+     mechanism (e.g., `BypassSandbox: true` in Antigravity).
+   - **Soft gate:** If either condition fails, do **not** abort the investigation — skip
+     attachment download (if not already on disk) and skip `Atlassian scout`, continue
+     with the remaining scouts, and report the reason under `What is missing` instead of
+     implying the search happened. Never invoke the `atlctl` plugin's `setup` skill
+     (`/atlctl:setup`) automatically, and never fall back to REST calls, MCP tools, or
+     opening `config.yaml`.
+
+3. **Profile resolution & ticket attachments (if Pre-flight passed).** Finish this step
+   before dispatching scouts so downloaded files are on disk and `{PROFILE}` is known.
+   Read `${CLAUDE_SKILL_DIR}/references/recon-atlctl.md` (where `${CLAUDE_SKILL_DIR}`
+   was not pre-expanded, the same file next to `scout-prompts.md`, as in Step 1) and
+   follow it: it holds the rules for every Recon `atlctl` call — quoting, profile and
+   ticket-key validation, sandbox escalation, error matching — the profile resolution
+   and the attachment download. Never download attachments or dispatch
+   `Atlassian scout` without it.
+
+4. **Dispatch all scouts in parallel.** Send all scout dispatches in a SINGLE message so
+   they run in parallel:
+   - Use `subagent_type: "general-purpose"`, as the other skills in this plugin do. In
+     Antigravity, launch scouts, narrow follow-up scouts, and falsifiers via parallel
+     `invoke_subagent` calls in one turn with `TypeName: "self"` and distinct `Role`
+     names (e.g. `"Code Scout"`, `"History Scout"`, `"Falsifier - Data Flow"`), then end
+     the turn without polling so the system delivers their replies. `self` clones the
+     parent's full toolset uniformly across Antigravity CLI and App and lets `Neighbour`
+     scouts request out-of-workspace read approval when needed. Either way, that subagent
+     can write, so read-only rests on the READ-ONLY block in every template, not on
+     tooling — never dispatch a scout or falsifier without it.
+   - At most 6 scouts, and at most 5 candidate neighbours. With more candidates, keep the
+     ones named in the ticket and the ones in the dependency manifests, and say which
+     were dropped. In Antigravity, subagents inherit the parent's workspace folders, so
+     sibling repositories outside the workspace need to be added to the project
+     (`--add-dir` / `/add-dir` in CLI; project folders in App) or approved for
+     out-of-workspace reads; report any that remain inaccessible under "What is missing"
+     rather than scanning broadly.
+   - Fill the templates' placeholders from the ticket evidence and your own reading. If a
+     value is not known yet — `{BOUNDARY}` especially — pass `unknown — find it yourself`
+     rather than serializing the scouts to discover it first.
+   - For `Atlassian scout` (when not skipped in Steps 2–3), substitute `{PROFILE}` (the
+     validated `<profile>` from Step 3; `none` only if no ticket key is known and
+     `<profile>` is still unknown, or when Step 3's local resolution hit
+     `missing_product`) and `{ATLCTL_CLI_SKILL_PATH}` (the absolute path to the `atlctl`
+     plugin's `skills/cli/SKILL.md` if visible in the parent's skill catalog — in Codex,
+     expand compressed aliases like `r0/...` via `### Skill roots` if present, otherwise
+     pass `none` so the subagent resolves `atlctl:cli` from its own
+     `### Available skills`; in Claude Code pass `none`), alongside `{ERROR_TEXT}`,
+     `{TERMS}`, and `{TICKET_KEY}`.
+   - Pass any Confluence instance notes (host/profile or cross-instance wiki URLs) from
+     `analyze-jira-ticket`'s `Linked Resources` in `{TERMS}` for `Atlassian scout` (and in
+     `{EVIDENCE}` for Code/Neighbour scouts when relevant).
 
 Give each scout the evidence and its territory. Do not script how to search — scouts
 find their own way in.
