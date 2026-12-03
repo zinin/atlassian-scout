@@ -55,22 +55,26 @@ Preparing work is not doing it. For the whole run:
   or `*_test.go` would run as a test. Say so when you ask.
 - Never write anything back to Jira or Confluence. Questions for the ticket's author go to
   the user, who decides how to ask them.
-- Never read Jira yourself — the summary is input, searching belongs to Atlassian scout.
-  In Recon (after gates pass), main context may run only read-only `atlctl` commands:
-  `atlctl version --json`, `atlctl profile resolve` (may query Jira's project list on
-  cache miss), and `atlctl jira attachment download`. Never load `atlctl:cli` into main
-  context (follow this skill and `atlctl <cmd> --help` if needed, keeping write recipes
-  out of main context), and never read Jira/Confluence via `curl`, Python, REST, MCP
-  tools, or `config.yaml`.
+- Never read Jira yourself — the summary is your input, and searching belongs to the
+  Atlassian scout. In Recon, once the gates pass, the main context may run only
+  read-only `atlctl` commands: `atlctl version --json`, `atlctl profile resolve` (which
+  may query Jira's project list on cache miss), and `atlctl jira attachment download`.
+  Never load the full `atlctl:cli` skill into the main context (follow this skill's rules
+  and run `atlctl <cmd> --help` if needed, keeping write recipes out of main context),
+  and never read Jira or Confluence via `curl`, Python, REST calls, MCP tools, or by
+  opening `config.yaml`.
 - Never run an unbounded recursive scan of the filesystem or your home directory.
   Listing the repository's parent directory is fine; if that is not enough, ask the user
   where the related repositories live.
-- The only files you may create in-repo are attachments in `docs/jira-attachments/<KEY>/`
-  via `atlctl jira attachment download` (never `--dir`, `-o`, or `--output`) and the
-  report (only after user confirmation); both show in `git status` — say so when
-  reporting downloads or offering to save. Approved test/build caches are the one other
-  in-repo exception (never commit or delete unasked). Outside the repo, `atlctl` may
-  write `~/.cache/atlctl/projects.json`.
+- The only files you may ever create are the ticket's attachments, written to
+  `docs/jira-attachments/<KEY>/` by `atlctl jira attachment download` (without `--dir`;
+  never pass `-o`, `--output`, or `--dir`), and the report — and the report only after
+  the user confirms it. Both appear in `git status`: say so when you report the
+  downloads, as you do when you offer to save the report. Runner caches from a test or
+  build the user already approved are the one other exception inside the repository: do
+  not commit them, and do not delete them unasked. Outside the repository, the sole
+  exception is `atlctl`'s own project cache at `~/.cache/atlctl/projects.json`, which
+  `atlctl` may create or refresh.
 
 A deadline does not lift this. Code written before the design questions are answered is
 the expensive kind of fast.
@@ -111,100 +115,85 @@ not yours. You receive coordinates and short quotes.
 | History | `git log` / `git blame` on candidate paths: earlier attempts, dormant flags, recent churn |
 | Atlassian | The parent epic, sibling and duplicate tickets, wiki pages carrying requirements or standards |
 
-Complete Steps 1–3 **before** dispatching all scouts in Step 4 in a SINGLE message:
+Complete Steps 1–3 below **before** dispatching all scouts in Step 4 in a SINGLE message:
 
 1. **Read scout templates.** Read `${CLAUDE_SKILL_DIR}/references/scout-prompts.md` before
-   dispatching (if `${CLAUDE_SKILL_DIR}` was not pre-expanded — Antigravity, Codex, Grok —
-   read `references/scout-prompts.md` in this skill's `SKILL.md` directory from `<skills>`).
+   dispatching, and use those templates. If `${CLAUDE_SKILL_DIR}` was not pre-expanded by
+   the harness (as in Antigravity, Codex, or Grok), read `references/scout-prompts.md`
+   inside this skill's `SKILL.md` directory (from `<skills>`).
 
-2. **Pre-flight (double gate for `atlctl`).** Verify both before downloading attachments
-   or dispatching `Atlassian scout`:
-   - **Companion `atlctl` `cli` skill visible:** `atlctl:cli` (Claude Code / Codex
-     `### Available skills`), `cli` at `.../atlctl/skills/cli/SKILL.md` in `<skills>`
-     (Antigravity), or `cli` / `atlctl:cli` from plugin `atlctl` (Grok).
-   - **`atlctl` binary `>= 0.1.0`:** run `atlctl version --json`, check bare JSON
-     `.version` (`major.minor.patch >= 0.1.0`, allowing pre-release like `0.1.0-dev`).
-     If the sandbox blocks network, `PATH`, `~/.config/atlctl/config.yaml`, or
-     `~/.cache/atlctl/projects.json`, retry via normal approval (e.g.
-     `BypassSandbox: true` in Antigravity).
-   - **Soft gate:** If either fails, do **not** abort — skip attachment download (if not
-     on disk) and `Atlassian scout`, run remaining scouts, and report why under
-     `Constraints and risks` (for features this scout matters more: requirements and past
-     decisions live in Confluence). Never auto-invoke the `atlctl` plugin's `setup` skill
-     (`/atlctl:setup`) or fall back to REST, MCP tools, or `config.yaml`.
+2. **Pre-flight check (double gate for `atlctl`).** Verify both requirements before
+   downloading attachments or dispatching the Atlassian scout:
+   - **Companion `atlctl` plugin's `cli` skill is visible in this session:**
+     - Claude Code / Codex: `atlctl:cli` (`### Available skills` in Codex)
+     - Antigravity: `cli` under `.../atlctl/skills/cli/SKILL.md` in `<skills>`
+     - Grok: `cli` or `atlctl:cli` from plugin `atlctl`
+   - **`atlctl` CLI binary is installed and `>= 0.1.0`:** run `atlctl version --json` and
+     check the bare JSON `.version` field (`major.minor.patch >= 0.1.0`, accepting
+     pre-release suffixes such as `0.1.0-dev`). If the harness terminal sandbox blocks
+     network access, `PATH`, `~/.config/atlctl/config.yaml`, or
+     `~/.cache/atlctl/projects.json`, re-run through the harness's normal approval
+     mechanism (e.g., `BypassSandbox: true` in Antigravity).
+   - **Soft gate:** If either condition fails, do **not** abort the investigation — skip
+     attachment download (if not already on disk) and skip `Atlassian scout`, continue
+     with the remaining scouts, and report the reason under `Constraints and risks`
+     instead of implying the search happened. For a feature this scout weighs more than
+     it does for a bug: requirements and past decisions live in Confluence, not in the
+     code. Never invoke the `atlctl` plugin's `setup` skill (`/atlctl:setup`)
+     automatically, and never fall back to REST calls, MCP tools, or opening
+     `config.yaml`.
 
-3. **Profile resolution & attachments (if Pre-flight passed).** Finish before dispatching
-   scouts so files are on disk and `{PROFILE}` is known. For every Recon `atlctl` call:
-   single-quote keys and untrusted args `'...'` (escape `'` as `'\''`, never double
-   quotes); validate every `<profile>` against `^[a-z0-9][a-z0-9_-]{0,31}$` before
-   `--profile` (never pass unvalidated names). For local resolution below, run
-   `atlctl profile resolve '<KEY>' --product jira`, validate `<profile>`, and check
-   `Rule:` (if neither `url` nor `project_key` — `dir`/`default` fallback — record
-   profile and `Rule:` under `Constraints and risks`); on `exit 3`, record `atlctl`'s
-   error under `Constraints and risks` and skip any pending download and `Atlassian scout`
-   without guessing.
-   - **Extract `<profile>`:** Read `<profile>` from `**Instance:** <profile> (<host>)` in
-     the `analyze-jira-ticket` summary or explicit user input and validate it. If an
-     explicit user profile fails validation, record it under `Constraints and risks` and
-     skip download and `Atlassian scout` without guessing. If a pasted summary's profile
-     fails validation (or `**Instance:** <host>` / manual summary omits a profile), treat
-     `<profile>` as unknown for local resolution below.
-   - **Ticket attachments** (mockups, sample data, specs — often a feature's only
-     acceptance criteria): Skip if already in `docs/jira-attachments/<KEY>/` or confirmed
-     none by `analyze-jira-ticket`. Else, when `{TICKET_KEY}` is known, run
-     `atlctl jira attachment download '<KEY>'` (with `--profile '<profile>'` if known;
-     never `--dir`, `-o`, `--output`; never hand downloads to a READ-ONLY scout — you
-     report `git status` additions).
-     - If a pasted/colleague summary profile fails with `profile_not_found` (`exit 3`),
-       resolve locally via the rule above and retry
-       `atlctl jira attachment download '<KEY>' --profile '<profile>'`. If an explicit user
-       profile or a no-`--profile` download returns `exit 3`, record `atlctl`'s error under
-       `Constraints and risks` and skip download and `Atlassian scout` without guessing.
-     - If `<profile>` was unknown, capture and validate it from `[<profile> · <host>]` in
-       the download header.
-     - On `exit 8` (partial download) or failure, note failed files/error under
-       `Constraints and risks` and continue without them — never fall back to REST or MCP
-       base64 downloads. Once on disk, report untracked `docs/jira-attachments/<KEY>/` in
-       `git status`, name proposed tests by path, and sample large files with `grep`;
-       scouts may read downloaded files.
-   - **Verify or resolve `<profile>`:** When `{TICKET_KEY}` is known and `Atlassian scout`
-     was not skipped: if `<profile>` came from a pasted/colleague summary (not from
-     `analyze-jira-ticket` in this session or explicit user input) and no download ran,
-     verify it with `atlctl profile resolve '<KEY>' --product jira --profile '<profile>'`
-     (`exit 0` keeps it; `exit 3` with `profile_not_found` falls back to local resolution
-     above; other `exit 3` records the error under `Constraints and risks` and skips
-     `Atlassian scout`). If `<profile>` is still unknown (attachments on disk/skipped/failed
-     without header, or `**Instance:** <host>`), resolve locally per the rule above.
-   - **No ticket key:** Only when no ticket key is known and `<profile>` is unknown, set
-     `{PROFILE}` to `none` (`Profile: none`).
+3. **Profile resolution & ticket attachments (if Pre-flight passed).** Finish this step
+   before dispatching scouts so downloaded files are on disk and `{PROFILE}` is known.
+   Read `${CLAUDE_SKILL_DIR}/references/recon-atlctl.md` (where `${CLAUDE_SKILL_DIR}`
+   was not pre-expanded, the same file next to `scout-prompts.md`, as in Step 1) and
+   follow it: it holds the rules for every Recon `atlctl` call — quoting, profile and
+   ticket-key validation, sandbox escalation, error matching — the profile resolution
+   and the attachment download. Never download attachments or dispatch
+   `Atlassian scout` without it.
 
-4. **Dispatch all scouts in parallel** in a SINGLE message:
-   - Use `subagent_type: "general-purpose"`. In Antigravity, dispatch scouts, narrow
-     follow-up scouts, and challengers via parallel `invoke_subagent` (`TypeName: "self"`,
-     distinct `Role` names like `"Entry Point Scout"`, `"Precedent Scout"`,
-     `"Challenger - Constraints"`), then end the turn without polling; `self` clones the
-     toolset across CLI/App and lets `Neighbour` request out-of-workspace read approval.
-     Because that subagent can write, never dispatch without the READ-ONLY block.
-   - At most 6 scouts and 5 candidate neighbours (if more, keep ticket-named and
-     dependency-manifest ones, and list dropped ones). In Antigravity, sibling repos
-     outside the workspace need `--add-dir` / `/add-dir` (CLI), project folders (App), or
-     out-of-workspace read approval; report inaccessible ones under `Constraints and risks`
-     instead of scanning broadly.
-   - Fill placeholders from ticket evidence and your reading. For unknown `{BOUNDARY}`,
-     pass `unknown — find it yourself` rather than serializing scouts; never pass
-     `{SYMBOLS}` that way (terms come from the summary).
-   - Set `{MODE}` for Entry point and Precedent scouts: `survey` when no checkable
-     criterion can be named or which behaviour changes is unclear; `targeted` otherwise.
-     A `survey` scout maps existing variants instead of guessing intent (turning "clarify
-     requirements" into "two import modes exist — which one?"). In `targeted` mode
-     `{CAPABILITY_KIND}` names machinery (REST endpoint, feature flag, DB migration,
-     scheduled job); in `survey` mode fill it with the touched area.
-   - For `Atlassian scout` (if not skipped), fill `{PROFILE}` (validated `<profile>` from
-     Step 3, or `none` only when no ticket key is known and `<profile>` is unknown),
-     `{ATLCTL_CLI_SKILL_PATH}` (absolute path to `atlctl`'s `skills/cli/SKILL.md` if
-     visible — in Codex expand `r0/...` via `### Skill roots`, else `none` so the subagent
-     uses `### Available skills`; in Claude Code `none`), `{TICKET_KEY}`, and `{TERMS}`.
-   - Pass Confluence instance notes (host/profile or cross-instance wiki URLs) from
+4. **Dispatch all scouts in parallel.** Send all scout dispatches in a SINGLE message so
+   they run in parallel:
+   - Use `subagent_type: "general-purpose"`, as the other skills in this plugin do. In
+     Antigravity, launch scouts, narrow follow-up scouts, and challengers via parallel
+     `invoke_subagent` calls in one turn with `TypeName: "self"` and distinct `Role`
+     names (e.g. `"Entry Point Scout"`, `"Precedent Scout"`,
+     `"Challenger - Constraints"`), then end the turn without polling so the system
+     delivers their replies. `self` clones the parent's full toolset uniformly across
+     Antigravity CLI and App and lets `Neighbour` scouts request out-of-workspace read
+     approval when needed. Either way, that subagent can write, so read-only rests on the
+     READ-ONLY block in every template, not on tooling — never dispatch a scout or
+     challenger without it.
+   - At most 6 scouts, and at most 5 candidate neighbours. With more candidates, keep the
+     ones named in the ticket and the ones in the dependency manifests, and say which
+     were dropped. In Antigravity, subagents inherit the parent's workspace folders, so
+     sibling repositories outside the workspace need to be added to the project
+     (`--add-dir` / `/add-dir` in CLI; project folders in App) or approved for
+     out-of-workspace reads; report any that remain inaccessible under "Constraints and
+     risks" rather than scanning broadly.
+   - Fill the templates' placeholders from the ticket evidence and your own reading. If a
+     value is not known yet — `{BOUNDARY}` especially — pass `unknown — find it yourself`
+     rather than serializing the scouts to discover it first. `{SYMBOLS}` is never passed
+     that way — terms come out of the ticket summary, and a scout cannot search for a
+     symbol it was not given.
+   - Set `{MODE}` for the Entry point and Precedent scouts from the summary: `survey` when
+     not one checkable criterion can be named from it, or when which behaviour changes is
+     unclear; `targeted` otherwise. A `survey` scout maps what exists instead of guessing
+     what is wanted — that map is what turns "please clarify the requirements" into "the
+     code has two import modes, which one is this for?". In `targeted` mode
+     `{CAPABILITY_KIND}` names a kind of machinery — a REST endpoint, a feature flag, a DB
+     migration, a scheduled job; in `survey` mode fill it with the area the ticket touches
+     instead — the template's own survey branch does the rest.
+   - For `Atlassian scout` (when not skipped in Steps 2–3), substitute `{PROFILE}` (the
+     validated `<profile>` from Step 3; `none` only if no ticket key is known and
+     `<profile>` is still unknown, or when Step 3's local resolution hit
+     `missing_product`) and `{ATLCTL_CLI_SKILL_PATH}` (the absolute path to the `atlctl`
+     plugin's `skills/cli/SKILL.md` if visible in the parent's skill catalog — in Codex,
+     expand compressed aliases like `r0/...` via `### Skill roots` if present, otherwise
+     pass `none` so the subagent resolves `atlctl:cli` from its own
+     `### Available skills`; in Claude Code pass `none`), alongside `{TERMS}` and
+     `{TICKET_KEY}`.
+   - Pass any Confluence instance notes (host/profile or cross-instance wiki URLs) from
      `analyze-jira-ticket`'s `Linked Resources` in `{TERMS}` for `Atlassian scout` (and in
      `{EVIDENCE}` for Entry point/Neighbour scouts when relevant).
 
